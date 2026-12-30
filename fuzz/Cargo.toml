@@ -1,0 +1,21 @@
+[package]
+name = "cookie-inspector-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+cookie-inspector-core = { path = "../crates/core" }
+
+[workspace]
+
+[[bin]]
+name = "set_cookie"
+path = "fuzz_targets/set_cookie.rs"
+test = false
+doc = false
+bench = false

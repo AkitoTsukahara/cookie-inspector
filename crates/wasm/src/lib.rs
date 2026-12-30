@@ -11,3 +11,9 @@ pub fn inspect(
     cookie_inspector_engine::inspect(input, url.as_deref(), policy.as_deref())
         .map_err(|e| JsError::new(e.message()))
 }
+
+/// Compare two trusted CLI metadata snapshots, returning a JSON report.
+#[wasm_bindgen]
+pub fn compare(before: &str, after: &str) -> Result<String, JsError> {
+    cookie_inspector_engine::compare_json(before, after).map_err(|e| JsError::new(e.message()))
+}

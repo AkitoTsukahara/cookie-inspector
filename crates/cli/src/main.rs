@@ -1,4 +1,4 @@
-use cookie_inspector_core::{ReasonCode, Severity};
+use cookie_inspector_core::Severity;
 use cookie_inspector_engine::{Batch, Error, Result, parse_url, validate};
 use cookie_inspector_report::{comparison_json, comparison_text, policy_draft};
 use std::{
@@ -176,16 +176,7 @@ fn run() -> Result<(String, bool)> {
         }
         let old = load(&a.files[0])?;
         let new = load(&a.files[1])?;
-        let mut diff = old
-            .evaluate(settings.as_ref())?
-            .inventory
-            .compare(&new.evaluate(settings.as_ref())?.inventory);
-        if old.origin != new.origin || old.issued != new.issued {
-            diff.changes.clear();
-            if !diff.blockers.contains(&ReasonCode::ObservationScopeChanged) {
-                diff.blockers.push(ReasonCode::ObservationScopeChanged);
-            }
-        }
+        let diff = cookie_inspector_engine::compare(&old, &new, settings.as_ref())?;
         let report = match format {
             "json" => comparison_json(&diff).to_string(),
             "text" => comparison_text(&diff),

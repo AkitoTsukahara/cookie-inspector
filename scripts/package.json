@@ -1,0 +1,6 @@
+{
+  "name": "cookie-inspector-validation",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "devDependencies": { "playwright-core": "1.66.1" }
+}

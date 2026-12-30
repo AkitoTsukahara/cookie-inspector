@@ -59,4 +59,20 @@ class CookieTest : BasePlatformTestCase() {
         }.exceptionOrNull()
         assertTrue(failure is CancellationException)
     }
+
+    fun testSharedReleaseContract() {
+        val contract = com.google.gson.JsonParser.parseString(
+            requireNotNull(javaClass.getResourceAsStream("/contract.json")).bufferedReader().use { it.readText() }
+        ).asJsonObject
+        val cases = contract.getAsJsonArray("cases").map { it.asJsonObject }
+        val results = requireNotNull(Bridge.checkFields(cases.map { it["field"].asString }, contract["policy"].asString))
+        for ((case, messages) in cases.zip(results)) {
+            val ids = messages.map { it.split(" | ")[1] }
+            val expected = case["rules"].asJsonArray.map { it.asString }
+            assertTrue(ids.containsAll(expected))
+            if (expected.isEmpty()) assertTrue(ids.isEmpty())
+            assertFalse(messages.joinToString().contains("fixture-secret"))
+        }
+        assertTrue(Report.render(contract["diff"].toString()).contains("weakened | secure"))
+    }
 }

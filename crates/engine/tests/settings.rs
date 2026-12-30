@@ -42,3 +42,42 @@ fn invalid_origin_and_snapshot_are_not_echoed() {
         Err(Error::Snapshot)
     ));
 }
+
+#[test]
+fn shared_release_contract() {
+    let contract: serde_json::Value =
+        serde_json::from_str(include_str!("../../../fixtures/contract.json")).unwrap();
+    let cases = contract["cases"].as_array().unwrap();
+    let mut snapshots = Vec::new();
+    for case in cases {
+        let field = case["field"].as_str().unwrap();
+        let json = inspect(field, None, contract["policy"].as_str()).unwrap();
+        assert!(!json.contains("fixture-secret"));
+        let report: serde_json::Value = serde_json::from_str(&json).unwrap();
+        assert_eq!(
+            report["cookies"][0]["metadata"]["is_deletion"],
+            case["deletion"]
+        );
+        let findings = report["findings"].as_array().unwrap();
+        let expected = case["rules"].as_array().unwrap();
+        if expected.is_empty() {
+            assert!(findings.is_empty());
+        }
+        for rule in expected {
+            assert!(findings.iter().any(|f| f["rule"] == *rule));
+        }
+        let mut batch = Batch::new(Some("https://app.example.org"), "default", None, true).unwrap();
+        batch.add_field(field, Some("/")).unwrap();
+        snapshots.push(serde_json::to_string(&batch).unwrap());
+    }
+    let diff = compare_json(&snapshots[0], &snapshots[1]).unwrap();
+    let report: serde_json::Value = serde_json::from_str(&diff).unwrap();
+    let expected = &contract["diff"]["changes"][0];
+    assert!(
+        report["changes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|d| d["subject"] == expected["subject"] && d["change"] == expected["change"])
+    );
+}

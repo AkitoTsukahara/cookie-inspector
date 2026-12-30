@@ -237,3 +237,24 @@ pub fn inspect(input: &str, url: Option<&str>, policy: Option<&str>) -> Result<S
     }
     Ok(batch.evaluate(settings.as_ref())?.json().to_string())
 }
+
+/// Re-evaluate both metadata collections with the same optional policy.
+/// Different origins and evidence levels are never compared.
+pub fn compare(old: &Batch, new: &Batch, settings: Option<&Settings>) -> Result<Comparison> {
+    let mut diff = old
+        .evaluate(settings)?
+        .inventory
+        .compare(&new.evaluate(settings)?.inventory);
+    if old.origin != new.origin || old.issued != new.issued {
+        diff.changes.clear();
+        if !diff.blockers.contains(&ReasonCode::ObservationScopeChanged) {
+            diff.blockers.push(ReasonCode::ObservationScopeChanged);
+        }
+    }
+    Ok(diff)
+}
+
+pub fn compare_json(before: &str, after: &str) -> Result<String> {
+    let diff = compare(&Batch::load(before)?, &Batch::load(after)?, None)?;
+    Ok(cookie_inspector_report::comparison_json(&diff).to_string())
+}
