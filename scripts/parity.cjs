@@ -43,6 +43,67 @@ try {
     writeFileSync(join(dir,String(index)), data);
     return data;
   });
+  const diagnose = (field, address, config) => {
+    const args = ['inspect','--url',address,'--format','json'];
+    if (config) {
+      writeFileSync(policyPath,config);
+      args.push('--policy',policyPath);
+    }
+    const native = execFileSync('target/debug/cookie-inspector',args,{input:field,encoding:'utf8'});
+    assert(!native.includes('fixture-secret'));
+    assert.deepEqual(JSON.parse(inspect(field,address,config)),JSON.parse(native));
+    return JSON.parse(native);
+  };
+  for (const [address,origin,domain,path] of [
+    ['https://APP.example.org:443/a/../b','https://app.example.org','app.example.org','/'],
+    ['https://bücher.example/a/%2e%2e/b/c','https://xn--bcher-kva.example','xn--bcher-kva.example','/b'],
+    ['http://[0:0:0:0:0:0:0:1]:80/a/login','http://[::1]','[::1]','/a'],
+    ['https://app.example.org:8443/a%2Fb/c','https://app.example.org:8443','app.example.org','/a%2Fb'],
+  ]) {
+    const config = "version=1\n[[cookie]]\nmatch='sid'\npurpose='session'\norigin='"+origin+"'";
+    const report = diagnose('sid=fixture-secret',address,config);
+    assert.equal(report.cookies[0].key.domain,domain);
+    assert.equal(report.cookies[0].key.path,path);
+    assert(!report.findings.some(f=>f.rule==='undeclared-cookie' || f.rule==='policy-origin'));
+  }
+  for (const bad of ['https://fixture-secret@example.org','https://example.org/?fixture-secret','https://example.org/#fixture-secret']) {
+    assert.throws(()=>inspect('sid=demo',bad),e=>!String(e).includes('fixture-secret'));
+    const result = require('node:child_process').spawnSync('target/debug/cookie-inspector',
+      ['inspect','--url',bad],{input:'sid=demo',encoding:'utf8'});
+    assert.equal(result.status,2);
+    assert(!(result.stdout+result.stderr).includes('fixture-secret'));
+  }
+  assert(diagnose('sid=fixture-secret; Domain=org',url).findings.some(f=>
+    f.rule==='domain-public-suffix' && f.claim==='predicted'));
+  for (const test of require('./boundaries.cjs')) {
+    const report = diagnose(test.field,'https://app.example.org/account/login');
+    const cookie = report.cookies[0];
+    assert.equal(cookie.key?.path ?? null,test.path,test.id);
+    assert.equal(cookie.metadata.is_deletion,test.deletion,test.id);
+    assert.deepEqual(report.findings.filter(f=>f.verdict==='unknown').map(f=>f.reason),test.unknown,test.id);
+  }
+  const snapshot = field => execFileSync('target/debug/cookie-inspector',
+    ['inspect','--url',url,'--format','snapshot'],{input:field,encoding:'utf8'});
+  const insecure = snapshot('sid=fixture-secret; SameSite=None; HttpOnly');
+  const secure = snapshot('sid=fixture-secret; SameSite=None; HttpOnly; Secure');
+  for (const [before,after,expected] of [
+    [insecure,secure,'resolved_violation'],[secure,insecure,'new_violation'],
+    [insecure,snapshot('sid=demo; Secure; HttpOnly'),'unknown'],
+    [insecure,snapshot('other=demo; Secure'),'unobserved'],
+  ]) {
+    const paths = ['before','after'].map(name=>join(dir,name));
+    writeFileSync(paths[0],before);
+    writeFileSync(paths[1],after);
+    const native = JSON.parse(execFileSync('target/debug/cookie-inspector',
+      ['diff',...paths,'--format','json'],{encoding:'utf8'}));
+    assert.deepEqual(JSON.parse(compare(before,after)),native);
+    const relevant = native.changes.filter(c=>c.subject==='samesite-none-insecure');
+    if (expected==='unobserved') {
+      assert(native.changes.some(c=>c.change==='unobserved'));
+      assert.equal(relevant.length,0);
+    } else assert.deepEqual(relevant.map(c=>c.change),[expected]);
+  }
+  console.log('URL, policy, suffix, boundary and bidirectional diff checks passed.');
   const inconsistent = JSON.parse(execFileSync('target/debug/cookie-inspector',
     ['inspect','--url',url,'--format','snapshot'], {input:'sid=fixture-secret; Path=/',encoding:'utf8'}));
   inconsistent.cookies[0].key.path = '/elsewhere';

@@ -105,3 +105,53 @@ fn duplicates_and_distinct_scopes() {
         ["duplicate-in-response", "scope-collision"]
     );
 }
+
+#[test]
+fn public_suffix_requires_an_explicit_provider_and_is_only_a_prediction() {
+    let ctx = DiagnosisContext {
+        host: Some("app.example.org"),
+        ..Default::default()
+    };
+    let cookie = parse("sid=x; Domain=org");
+    let rule = "domain-public-suffix";
+    assert!(diagnose_issued(&cookie, &ctx).iter().any(|f| f.rule_id == rule &&
+        f.verdict == Verdict::Unknown(ReasonCode::PslUnavailable)));
+    let lookup = |name: &str| Some(name == "org");
+    let findings = evaluate_issued(&cookie, &ctx, lookup).findings;
+    assert!(findings.iter().any(|f| f.rule_id == rule
+        && f.verdict == Verdict::Violation
+        && f.claim == Claim::Predicted
+        && f.evidence == EvidenceKind::Issued));
+    assert!(!findings.iter().any(|f| f.rule_id == "domain-broad"));
+    let exact = DiagnosisContext {
+        host: Some("org"),
+        ..Default::default()
+    };
+    assert!(
+        evaluate_issued(&cookie, &exact, lookup)
+            .checks
+            .contains(&(rule, Verdict::NotApplicable))
+    );
+    let normal = evaluate_issued(&parse("sid=x; Domain=example.org"), &ctx, lookup);
+    assert!(!normal.findings.iter().any(|f| f.rule_id == rule));
+    assert!(normal.findings.iter().any(|f| f.rule_id == "domain-broad"));
+}
+
+#[test]
+fn no_pass_without_explicit_evidence() {
+    let ctx = DiagnosisContext::default();
+    let mut cookie = parse("sid=x; Secure; SameSite=None");
+    let check = ("samesite-none-insecure", Verdict::Ok);
+    assert!(
+        evaluate_issued(&cookie, &ctx, |_| None)
+            .checks
+            .contains(&check)
+    );
+    cookie.metadata.attributes = None;
+    let missing = evaluate_issued(&cookie, &ctx, |_| None);
+    assert!(!missing.checks.contains(&check));
+    assert!(missing.checks.contains(&(
+        "attributes-unknown",
+        Verdict::Unknown(ReasonCode::AttributesUnknown)
+    )));
+}

@@ -142,6 +142,8 @@ partition key は非分割・既知の分割キー・不明を区別する。Par
 
 | ルールID | 条件 | 根拠 | 既定重大度 |
 |---|---|---|---|
+| `domain-invalid` | 空または正規化できない Domain | 6265bis §5.6.3 | medium |
+| `domain-duplicate` | 複数の Domain 指定 | 6265bis §4.1.1 | low |
 | `domain-broad` | Domain が発行ホストの上位ドメイン | 6265bis §8.6 / ZAP 90033 | low（用途 session は medium） |
 | `domain-present` | 用途 session で Domain 属性あり（自ホストでも全サブドメインに広がる） | OWASP CS | low |
 | `domain-public-suffix` | Domain が public suffix | 6265bis §5.7 手順 9 | high（PSL が必要。12 章） |
@@ -305,7 +307,7 @@ IDE プラグインは `static` レベルしか生成しない。受理・送信
 | 含める | 含めない（後続） |
 |---|---|
 | Set-Cookie パーサーとメタデータ正規化（#4） | ブラウザ観測（`stored` / `sent`） |
-| 基本診断ルール 5.1〜5.4（#7）。ただし `domain-public-suffix` は 対象外（D2） | サーバーMiddleware |
+| 基本診断ルール 5.1〜5.4（#7）。初期版で対象外だった `domain-public-suffix` は第二段階で追加（D2） | サーバーMiddleware |
 | オフライン入力（Set-Cookie 行）＋ HTTP 取得の 1 アダプター | IntelliJ プラグイン |
 | 用途別ポリシーの最小版と Report-only（#6） | Wasm / JS |
 | text / JSON 出力、終了コード | SARIF / Markdown |
@@ -340,7 +342,7 @@ IDE プラグインは `static` レベルしか生成しない。受理・送信
 | ID | 採用方針 | 理由・後続作業 |
 |---|---|---|
 | D1 | 自作部分は MIT。パッケージ公開は保留 | 利用経路を問わず同一条件で配布する。[LICENSE](../../LICENSE) を参照。第三者コード・データは個別に帰属を確認 |
-| D2 | MVP に PSL を同梱しない | 更新・帰属管理を導入するまで public suffix 診断は対象外。PSL が必要な判定は `psl_unavailable` |
+| D2 | 第二段階からエンジンが PSL を供給 | コア単体で PSL を渡さない場合は `psl_unavailable`。[更新・帰属手順](../research/07-scope-comparison.md) |
 | D3 | rfc6265bis-22 に固定 | 判定を再現できるよう版と節を記録し、改版時は fixture の差分を確認 |
 | D4 | Partitioned と HTTP 系 Prefix の拡張診断は既定で有効、low | 基準仕様と区別し、未検証の実装挙動は断定しない |
 | D5 | TOML 1 ファイル、version 必須 | CLI と IDE が同じ設定・抑制を参照する |

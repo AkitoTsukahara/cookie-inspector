@@ -47,6 +47,8 @@ pub struct PolicyResult {
     pub name: Option<Label>,
     pub purpose: Option<Purpose>,
     pub findings: Vec<Finding>,
+    /// Explicitly satisfied requirements. Suppressed failures are excluded.
+    pub passed: Vec<Check>,
     pub suppressed: Vec<PolicyException>,
     pub expired: Vec<PolicyException>,
 }
@@ -107,6 +109,7 @@ impl Policy {
             name: cookie.metadata.name.clone(),
             purpose: None,
             findings: vec![],
+            passed: vec![],
             suppressed: vec![],
             expired: vec![],
         };
@@ -182,7 +185,10 @@ impl Policy {
         };
         let mut check = |kind: Check, ok: Result<bool, ReasonCode>| {
             let verdict = match ok {
-                Ok(true) => return,
+                Ok(true) => {
+                    result.passed.push(kind);
+                    return;
+                }
                 Ok(false) => Verdict::Violation,
                 Err(r) => Verdict::Unknown(r),
             };

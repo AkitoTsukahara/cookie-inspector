@@ -138,18 +138,20 @@ fn snapshots_and_report_only() {
 #[test]
 fn fetch_reads_redirect_response_without_following() {
     let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let url = format!("http://{}/", server.local_addr().unwrap());
+    let url = format!("http://{}/a/../account/login", server.local_addr().unwrap());
     let thread = std::thread::spawn(move || {
         let (mut conn, _) = server.accept().unwrap();
         let mut buf = [0; 4096];
         let n = conn.read(&mut buf).unwrap();
         let headers = String::from_utf8_lossy(&buf[..n]).to_lowercase();
+        assert!(headers.starts_with("get /account/login "));
         assert!(!headers.contains("authorization:") && !headers.contains("cookie:"));
         conn.write_all(b"HTTP/1.1 302 Found\r\nLocation: /redirect\r\nSet-Cookie: sid=fixture-secret; HttpOnly\r\nSet-Cookie: other=fixture-secret; Secure\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").unwrap();
     });
     let output = run(&["inspect", "--fetch", &url, "--format", "json"], "", 0);
     thread.join().unwrap();
     let report: Value = serde_json::from_str(&output).unwrap();
+    assert_eq!(report["cookies"][0]["key"]["path"], "/account");
     assert_eq!(report["cookies"].as_array().unwrap().len(), 2);
     assert_eq!(report["evidence"], "issued");
 }

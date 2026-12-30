@@ -27,33 +27,51 @@ impl Error {
 
 pub type Result<T> = std::result::Result<T, Error>;
 
-pub fn parse_url(s: &str) -> Result<(Origin, &str)> {
-    if s.contains(['@', '?', '#', '\\']) {
-        return Err(Error::Input);
+/// A single browser-normalized URL for both transport and cookie scope.
+/// Do not log the request URL. Only the origin belongs in a snapshot.
+pub struct ResponseUrl {
+    url: url::Url,
+    origin: Origin,
+}
+
+impl ResponseUrl {
+    pub fn parse(input: &str) -> Result<Self> {
+        let (protocol, rest) = input.split_once("://").ok_or(Error::Input)?;
+        let authority = rest.split('/').next().unwrap_or_default();
+        if !matches!(protocol.to_ascii_lowercase().as_str(), "http" | "https")
+            || authority.is_empty()
+            || authority.ends_with(':')
+            || input.contains(['@', '?', '#', '\\'])
+            || input.contains(char::is_control)
+            || input.contains(char::is_whitespace)
+        {
+            return Err(Error::Input);
+        }
+        let url = url::Url::parse(input).map_err(|_| Error::Input)?;
+        let scheme = match url.scheme() {
+            "https" => Scheme::Https,
+            "http" => Scheme::Http,
+            _ => return Err(Error::Input),
+        };
+        let host = Label::new(url.host_str().ok_or(Error::Input)?).map_err(|_| Error::Input)?;
+        let port = url.port_or_known_default().ok_or(Error::Input)?;
+        Ok(Self {
+            url,
+            origin: Origin { scheme, host, port },
+        })
     }
-    let uri = s.parse::<http::Uri>().map_err(|_| Error::Input)?;
-    let (scheme, default_port) = match uri.scheme_str() {
-        Some("https") => (Scheme::Https, 443),
-        Some("http") => (Scheme::Http, 80),
-        _ => return Err(Error::Input),
-    };
-    if uri.authority().is_some_and(|a| a.as_str().contains(':')) && uri.port_u16().is_none() {
-        return Err(Error::Input);
+
+    pub fn as_str(&self) -> &str {
+        self.url.as_str()
     }
-    let host = Label::new(&uri.host().ok_or(Error::Input)?.to_ascii_lowercase())
-        .map_err(|_| Error::Input)?;
-    let path = s
-        .split_once("://")
-        .and_then(|(_, rest)| rest.find('/').map(|n| &rest[n..]))
-        .unwrap_or("/");
-    Ok((
-        Origin {
-            scheme,
-            host,
-            port: uri.port_u16().unwrap_or(default_port),
-        },
-        path,
-    ))
+    pub fn path(&self) -> &str {
+        self.url.path()
+    }
+}
+
+pub fn parse_url(s: &str) -> Result<(Origin, String)> {
+    let parsed = ResponseUrl::parse(s)?;
+    Ok((parsed.origin, parsed.url.path().to_owned()))
 }
 
 /// One response, projected into value-free metadata before serialization.
@@ -71,9 +89,19 @@ pub struct Batch {
 
 impl Batch {
     pub fn new(url: Option<&str>, scope: &str, now: Option<i64>, issued: bool) -> Result<Self> {
+        let parsed = url.map(ResponseUrl::parse).transpose()?;
+        Self::from_url(parsed.as_ref(), scope, now, issued)
+    }
+
+    pub fn from_url(
+        url: Option<&ResponseUrl>,
+        scope: &str,
+        now: Option<i64>,
+        issued: bool,
+    ) -> Result<Self> {
         Ok(Self {
             schema_version: SCHEMA_VERSION,
-            origin: url.map(parse_url).transpose()?.map(|p| p.0),
+            origin: url.map(|u| u.origin.clone()),
             scope: Label::new(scope).map_err(|_| Error::Usage)?,
             now,
             policy_version: None,
@@ -156,22 +184,16 @@ impl Batch {
                 purpose,
                 now_unix_seconds: self.now,
             };
-            let mut items = diagnose_issued(c, &ctx);
+            let IssuedEvaluation {
+                findings: mut items,
+                mut checks,
+            } = evaluate_issued(c, &ctx, |domain| {
+                psl::suffix_str(domain).map(|suffix| domain == suffix)
+            });
             if let Some(result) = result {
+                checks.extend(result.passed.iter().map(|check| (check.id(), Verdict::Ok)));
+                checks.extend(result.findings.iter().map(|f| (f.rule_id, f.verdict)));
                 items.extend(result.findings);
-            }
-            let mut checks: Vec<_> = items.iter().map(|f| (f.rule_id, f.verdict)).collect();
-            // Positive results require direct evidence, not the absence of findings.
-            if let Some(a) = &c.metadata.attributes {
-                if ctx.scheme == Some(Scheme::Https) && a.contains(&Attribute::Secure) {
-                    checks.push(("secure-missing", Verdict::Ok));
-                }
-                if a.contains(&Attribute::HttpOnly) {
-                    checks.push(("httponly-missing", Verdict::Ok));
-                }
-                if a.iter().any(|v| matches!(v, Attribute::SameSite(_))) {
-                    checks.push(("samesite-absent", Verdict::Ok));
-                }
             }
             let o = Observation {
                 source: Source {
@@ -239,8 +261,9 @@ pub struct Analysis {
 
 pub fn inspect(input: &str, url: Option<&str>, policy: Option<&str>) -> Result<String> {
     let settings = policy.map(validate).transpose()?;
-    let mut batch = Batch::new(url, "default", None, url.is_some())?;
-    let path = url.map(parse_url).transpose()?.map(|v| v.1);
+    let parsed = url.map(ResponseUrl::parse).transpose()?;
+    let mut batch = Batch::from_url(parsed.as_ref(), "default", None, url.is_some())?;
+    let path = parsed.as_ref().map(ResponseUrl::path);
     for line in input.lines().filter(|s| !s.trim().is_empty()) {
         batch.add_field(line, path)?;
     }

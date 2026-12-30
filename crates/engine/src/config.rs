@@ -124,7 +124,12 @@ pub fn validate(input: &str) -> Result<Settings> {
             .as_deref()
             .map(|s| {
                 let (origin, path) = parse_url(s).map_err(|_| Error::Policy)?;
-                if path != "/" {
+                // A policy origin must not smuggle a path that normalizes to "/".
+                if path != "/"
+                    || s.split_once("://")
+                        .and_then(|(_, rest)| rest.split_once('/'))
+                        .is_some_and(|(_, tail)| !tail.is_empty())
+                {
                     return Err(Error::Policy);
                 }
                 Ok(origin)
