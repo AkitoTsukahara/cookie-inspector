@@ -2,7 +2,9 @@
 mod cookie;
 mod date;
 mod parser;
+mod policy;
 pub use parser::*;
+pub use policy::*;
 mod diagnosis;
 mod rules;
 pub use rules::*;
