@@ -2,7 +2,7 @@
 
 Rust types for recording HTTP cookie metadata without storing cookie values.
 Represent a server response, a browser storage decision, or a browser send
-decision separately. The crate performs no I/O and has no external dependencies.
+decision separately. The crate performs no I/O and has no external dependencies by default. Enable the optional `serde` feature for metadata snapshots.
 
 Parse individual Set-Cookie fields and check snapshot compatibility.
 Collect observations separately and compare inventories in memory.

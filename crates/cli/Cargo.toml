@@ -1,0 +1,22 @@
+[package]
+name = "cookie-inspector-cli"
+description = "Cookie Inspector command-line interface"
+repository = "https://github.com/AkitoTsukahara/cookie-inspector"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cookie-inspector-core = { path = "../core", version = "0.1.0" }
+cookie-inspector-engine = {path="../engine",version="0.1.0"}
+cookie-inspector-report = {path="../report",version="0.1.0"}
+serde_json = "1"
+ureq = {version="3.6",default-features=false,features=["rustls"]}
+
+[[bin]]
+name = "cookie-inspector"
+path = "src/main.rs"

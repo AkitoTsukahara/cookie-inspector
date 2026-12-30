@@ -69,7 +69,7 @@ impl PolicyRule {
         }
     }
 
-    fn validate(&self) -> Result<(), CoreError> {
+    pub fn validate(&self) -> Result<(), CoreError> {
         let req = &self.require;
         if self.name_pattern.as_str().matches('*').count() > 1
             || req.allowed_same_site.as_ref().is_some_and(Vec::is_empty)

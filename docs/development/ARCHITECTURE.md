@@ -4,7 +4,7 @@
 
 ## 責務
 
-現在の Cargo Workspace は [cookie-inspector-core](../../crates/core/) と [cookie-inspector-report](../../crates/report/) を含む。他のコンポーネントは実装開始時に追加し、コアへの一方向の依存を保つ。
+[CLI](../../crates/cli/) と [Wasm](../../crates/wasm/) は [共通の評価処理](../../crates/engine/) を呼ぶ。評価処理は [コア](../../crates/core/) と [レポート](../../crates/report/) に依存し、ファイルや通信を扱わない。[観測アダプター](../../crates/observe/) は独立して利用できる。
 
 | 層 | 責務 |
 |---|---|
@@ -35,4 +35,9 @@
 - `Inventory::record` は観測単位で呼ぶ。キー、用途、観測箇所、アダプター、証拠種別、ブラウザ版でグループ化する。観測箇所は設定で与えたラベルに限る。URL や識別子を埋め込まない。
 - 属性の組み合わせが複数あれば、入力順で最後のものを選ばない。単一の状態に絞れない変化は UNKNOWN とする。キー不明の観測は名前別の件数だけを保持する。
 - `Inventory::compare` では比較時のポリシー版と観測範囲の一致を要求する。検出一覧にないルールは合格に変換しない。違反の解消には全件分の明示的な合格が必要。
-- `cookie-inspector-report` は出力項目を列挙して変換する。JSON 用に serde_json を使う。Rust コアにシリアライズ依存を追加しない。CLI によるファイル入出力と再読み込みは後続作業。
+- `cookie-inspector-report` は出力項目を列挙して変換する。JSON 用に serde_json を使う。Rust コアにシリアライズ依存を追加しない。CLI の再評価用 snapshot は、表示用の JSON と分離する。コアの任意機能 `serde` を有効にして型付きのメタデータだけを復元する。
+
+
+## 共通回帰テスト
+
+`fixtures/response.txt` と `fixtures/policy.toml` は合成データ。Rust API と CLI は `cargo test --workspace --locked`、CLI と Node.js の Wasm は `scripts/test-wasm.sh` で同じ JSON を比較する。CLI の HTTP 取得はループバックで転送停止と複数フィールドを検証する。テストの前提は [JS 利用手順](../../crates/wasm/README.md) を参照。

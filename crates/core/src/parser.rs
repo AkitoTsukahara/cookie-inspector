@@ -10,6 +10,8 @@ pub struct ParseContext<'a> {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct ParsedCookie {
     pub metadata: CookieMetadata,
     /// Candidate scope only. No claim about browser acceptance.
