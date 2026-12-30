@@ -1,5 +1,5 @@
 use cookie_inspector_core::Severity;
-use cookie_inspector_engine::{Batch, Error, Result, parse_url, validate};
+use cookie_inspector_engine::{Batch, Error, ResponseUrl, Result, validate};
 use cookie_inspector_report::{comparison_json, comparison_text, policy_draft};
 use std::{
     env, fs,
@@ -88,13 +88,14 @@ impl Args {
         if self.files.len() > 1 || self.fetch && !self.files.is_empty() {
             return Err(Error::Usage);
         }
-        let mut batch = Batch::new(
-            self.url.as_deref(),
+        let parsed = self.url.as_deref().map(ResponseUrl::parse).transpose()?;
+        let mut batch = Batch::from_url(
+            parsed.as_ref(),
             self.scope.as_deref().unwrap_or("default"),
             self.now,
             self.url.is_some(),
         )?;
-        let path = self.url.as_deref().map(parse_url).transpose()?.map(|v| v.1);
+        let path = parsed.as_ref().map(ResponseUrl::path);
         if self.fetch {
             let agent: ureq::Agent = ureq::Agent::config_builder()
                 .proxy(None)
@@ -105,7 +106,7 @@ impl Args {
                 .build()
                 .into();
             let response = agent
-                .get(self.url.as_deref().ok_or(Error::Usage)?)
+                .get(parsed.as_ref().ok_or(Error::Usage)?.as_str())
                 .call()
                 .map_err(|_| Error::Fetch)?;
             for h in response.headers().get_all("set-cookie") {

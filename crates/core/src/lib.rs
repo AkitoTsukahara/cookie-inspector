@@ -51,10 +51,17 @@ impl std::error::Error for CoreError {}
 #[cfg_attr(feature = "serde", serde(try_from = "String"))]
 pub struct Label(String);
 
+pub(crate) fn ipv6_literal(text: &str) -> bool {
+    text.strip_prefix('[')
+        .and_then(|v| v.strip_suffix(']'))
+        .is_some_and(|v| v.parse::<std::net::Ipv6Addr>().is_ok())
+}
+
 impl Label {
     pub fn new(text: &str) -> Result<Self, CoreError> {
         if text.is_empty()
-            || text.contains(['=', ';', '?', '#', '@', ':'])
+            || text.contains(['=', ';', '?', '#', '@'])
+            || (text.contains(':') && !ipv6_literal(text))
             || text.contains(char::is_control)
             || text.contains(char::is_whitespace)
         {

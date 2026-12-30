@@ -23,8 +23,19 @@ absolute dates and expiring exceptions reproducibly.
 
 Only `inspect --fetch https://example.org/` initiates a GET. Fetch uses no
 ambient proxy, credentials, cookie jar or automatic redirects. URLs must use
-HTTP or HTTPS and a DNS name or IPv4 address. Omit user info, queries and
-fragments. Only inspect endpoints you are authorized to access.
+HTTP or HTTPS. Omit user info, queries and fragments. Only inspect endpoints
+you are authorized to access.
+
+Both URL options normalize internationalized hostnames to ASCII, bracketed
+IPv6 addresses, IPv4, default ports and dot segments. For example, a cookie
+without Path at `https://app.example.org/a/../b` defaults to `/`. Encoded
+slashes remain encoded. A policy origin may include a port and an optional
+trailing slash, but no path. Supply ASCII (Punycode) in Cookie Domain attributes.
+
+The offline [Public Suffix List](https://publicsuffix.org/list/) includes
+private suffixes. A public suffix warning predicts browser behavior. The
+browser may use a different list. Empty or malformed Domain attributes leave
+the candidate key unresolved.
 
 ## Compare metadata
 

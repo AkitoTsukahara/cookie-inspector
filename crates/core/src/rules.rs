@@ -46,21 +46,40 @@ fn predicted(mut f: Finding) -> Finding {
 /// Diagnose a Set-Cookie field from an observed response. Emits concerns,
 /// informational notices and unresolved checks. Absence of findings is not a pass.
 pub fn diagnose_issued(cookie: &ParsedCookie, ctx: &DiagnosisContext<'_>) -> Vec<Finding> {
-    let Some(attrs) = cookie.metadata.attributes.as_deref() else {
-        return vec![finding(
+    evaluate_issued(cookie, ctx, |_| None).findings
+}
+
+/// Rule outcomes for inventory and the subset worth showing as findings.
+pub struct IssuedEvaluation {
+    pub findings: Vec<Finding>,
+    pub checks: Vec<(&'static str, Verdict)>,
+}
+
+/// The caller supplies a lookup for normalized ASCII domains. None means that
+/// suffix data is unavailable, never that the candidate is registrable.
+pub fn evaluate_issued(
+    cookie: &ParsedCookie,
+    ctx: &DiagnosisContext<'_>,
+    is_public_suffix: impl Fn(&str) -> Option<bool>,
+) -> IssuedEvaluation {
+    let mut findings = Vec::new();
+    let mut checks = Vec::new();
+    if let Some(attrs) = cookie.metadata.attributes.as_deref() {
+        check_flags(cookie, ctx, attrs, &mut findings, &mut checks);
+        check_scope(cookie, ctx, attrs, &mut findings, is_public_suffix);
+        check_limits(cookie, ctx, attrs, &mut findings);
+    } else {
+        findings.push(finding(
             cookie,
             "attributes-unknown",
             Info,
             Unknown(ReasonCode::AttributesUnknown),
             "rfc6265bis-22 §5.6",
             "Observe the response attributes.",
-        )];
-    };
-    let mut out = Vec::new();
-    check_flags(cookie, ctx, attrs, &mut out);
-    check_scope(cookie, ctx, attrs, &mut out);
-    check_limits(cookie, ctx, attrs, &mut out);
-    out
+        ));
+    }
+    checks.extend(findings.iter().map(|f| (f.rule_id, f.verdict)));
+    IssuedEvaluation { findings, checks }
 }
 
 fn check_flags(
@@ -68,6 +87,7 @@ fn check_flags(
     ctx: &DiagnosisContext,
     attrs: &[Attribute],
     out: &mut Vec<Finding>,
+    checks: &mut Vec<(&'static str, Verdict)>,
 ) {
     let report = |id, level, verdict, basis, fix| finding(cookie, id, level, verdict, basis, fix);
     let issue = |id, level, basis, fix| report(id, level, Violation, basis, fix);
@@ -94,7 +114,11 @@ fn check_flags(
             "ASVS 3.3.1",
             "Supply the request scheme.",
         )),
-        _ => {}
+        Some(Scheme::Https) => checks.push(("secure-missing", Verdict::Ok)),
+        None => {}
+    }
+    if http_only {
+        checks.push(("httponly-missing", Verdict::Ok));
     }
     if !http_only && (sensitive || ctx.purpose.is_none()) {
         out.push(report(
@@ -116,7 +140,9 @@ fn check_flags(
             None
         }
     });
-    if same_site.is_none() {
+    if same_site.is_some() {
+        checks.push(("samesite-absent", Verdict::Ok));
+    } else {
         out.push(issue(
             "samesite-absent",
             Low,
@@ -132,6 +158,9 @@ fn check_flags(
             "Use Strict, Lax or None.",
         ));
     }
+    if matches!(same_site, Some(Some(_))) && !attrs.contains(&Attribute::SameSite(None)) {
+        checks.push(("samesite-invalid", Verdict::Ok));
+    }
     if same_site == Some(Some(SameSite::None)) {
         out.push(report(
             "samesite-none",
@@ -140,7 +169,9 @@ fn check_flags(
             "rfc6265bis-22 §8.8",
             "Confirm cross-site access is intended.",
         ));
-        if !secure {
+        if secure {
+            checks.push(("samesite-none-insecure", Verdict::Ok));
+        } else {
             out.push(predicted(issue(
                 "samesite-none-insecure",
                 High,
@@ -149,7 +180,9 @@ fn check_flags(
             )));
         }
     }
-    if attrs.contains(&Attribute::Partitioned) && !secure {
+    if attrs.contains(&Attribute::Partitioned) && secure {
+        checks.push(("partitioned-insecure", Verdict::Ok));
+    } else if attrs.contains(&Attribute::Partitioned) {
         out.push(issue(
             "partitioned-insecure",
             Low,
@@ -164,6 +197,7 @@ fn check_scope(
     ctx: &DiagnosisContext,
     attrs: &[Attribute],
     out: &mut Vec<Finding>,
+    is_public_suffix: impl Fn(&str) -> Option<bool>,
 ) {
     let report = |id, level, verdict, basis, fix| finding(cookie, id, level, verdict, basis, fix);
     let issue = |id, level, basis, fix| report(id, level, Violation, basis, fix);
@@ -192,30 +226,74 @@ fn check_scope(
             "Omit Domain unless sharing is required.",
         ));
     }
+    if attrs.contains(&Attribute::Domain(None)) {
+        out.push(issue(
+            "domain-invalid",
+            Medium,
+            "rfc6265bis-22 §5.6.3",
+            "Check for empty, malformed or non-ASCII Domain attributes.",
+        ));
+    }
+    if attrs
+        .iter()
+        .filter(|a| matches!(a, Attribute::Domain(_)))
+        .count()
+        > 1
+    {
+        out.push(issue(
+            "domain-duplicate",
+            Low,
+            "rfc6265bis-22 §4.1.1",
+            "Issue a single Domain attribute.",
+        ));
+    }
     if let Some(d) = domain {
         let basis = "rfc6265bis-22 §5.7 step 10";
         match (ctx.host, d) {
             (Some(host), Some(d)) => {
                 let host = host.to_ascii_lowercase();
-                if host != d.as_str() {
-                    if host.parse::<std::net::IpAddr>().is_err()
-                        && host
-                            .strip_suffix(d.as_str())
-                            .is_some_and(|s| s.ends_with('.'))
-                    {
+                let d = d.as_str();
+                let exact = host == d;
+                let ip = host.parse::<std::net::IpAddr>().is_ok() || crate::ipv6_literal(&host);
+                let parent = !ip && host.strip_suffix(d).is_some_and(|s| s.ends_with('.'));
+                if !exact && !parent {
+                    out.push(predicted(issue(
+                        "domain-mismatch",
+                        Medium,
+                        basis,
+                        "Use a domain matching the issuing host.",
+                    )));
+                } else if !ip {
+                    let psl_basis = "rfc6265bis-22 §5.7 step 9";
+                    let suffix = is_public_suffix(d);
+                    match suffix {
+                        Some(true) => out.push(predicted(report(
+                            "domain-public-suffix",
+                            High,
+                            if exact {
+                                Verdict::NotApplicable
+                            } else {
+                                Violation
+                            },
+                            psl_basis,
+                            "Omit Domain. At the suffix host the cookie may become host-only.",
+                        ))),
+                        None => out.push(predicted(report(
+                            "domain-public-suffix",
+                            High,
+                            Unknown(ReasonCode::PslUnavailable),
+                            psl_basis,
+                            "Supply public suffix data.",
+                        ))),
+                        Some(false) => {}
+                    }
+                    if parent && suffix != Some(true) {
                         out.push(issue(
                             "domain-broad",
                             if sensitive { Medium } else { Low },
                             "rfc6265bis-22 §8.6",
                             "Limit the domain to the issuing host.",
                         ));
-                    } else {
-                        out.push(predicted(issue(
-                            "domain-mismatch",
-                            Medium,
-                            basis,
-                            "Use a domain matching the issuing host.",
-                        )));
                     }
                 }
             }

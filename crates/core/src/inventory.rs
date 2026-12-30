@@ -36,8 +36,10 @@ impl Entry {
             if results.contains_key(&Verdict::Violation) {
                 return Verdict::Violation;
             }
-            if results.len() == 1 && results.get(&Verdict::Ok) == Some(&self.count) {
-                return Verdict::Ok;
+            for outcome in [Verdict::Ok, Verdict::NotApplicable] {
+                if results.len() == 1 && results.get(&outcome) == Some(&self.count) {
+                    return outcome;
+                }
             }
             if let Some(reason) = results.keys().find(|v| matches!(v, Verdict::Unknown(_))) {
                 return *reason;

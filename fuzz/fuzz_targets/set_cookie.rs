@@ -13,6 +13,7 @@ fuzz_target!(|bytes: &[u8]| {
     let parsed = parse_set_cookie(&text, &context);
     assert_eq!(parsed, parse_set_cookie(&text, &context));
     if let Ok(cookie) = parsed {
+        assert!(cookie.consistent_with_response(context.host, context.now_unix_seconds));
         if let Some(key) = &cookie.key {
             assert_eq!(Some(&key.name), cookie.metadata.name.as_ref());
         }

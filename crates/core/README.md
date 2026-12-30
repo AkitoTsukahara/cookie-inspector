@@ -152,3 +152,14 @@ assert_eq!(before.compare(&after).blockers, [ReasonCode::PolicyChanged]);
 
 Use a different scope ID when the collection conditions change. Missing
 keys are counted separately. Unobserved cookies may still exist.
+
+## Scope and comparison
+
+Pass the actual request path to `ParseContext`. The parser does not resolve
+URL dot segments. Use a normalized ASCII host or a bracketed IPv6 literal.
+For a domain that requires a public suffix check, `diagnose_issued` reports
+`psl_unavailable`. Use `evaluate_issued(cookie, context, lookup)` with
+references to the cookie and context and a synchronous lookup that returns
+`Some(true)` for a public suffix, `Some(false)` for other domains, or `None`
+when unavailable. Record its `checks` for comparison. A missing finding
+alone is insufficient evidence that a violation was resolved.

@@ -1,0 +1,17 @@
+[
+  {"id":"pair4095","input":"sid={x}","repeat":4092,"path":"/account","deletion":false,"unknown":[]},
+  {"id":"pair4096","input":"sid={x}","repeat":4093,"path":"/account","deletion":false,"unknown":[]},
+  {"id":"pair4097","input":"sid=é{x}","repeat":4092,"path":"/account","deletion":false,"unknown":[],"issue":"size-exceeds-limit"},
+  {"id":"attr1023","input":"sid=x; Path=/{x}","repeat":1022,"path":"/{x}","deletion":false,"unknown":[]},
+  {"id":"attr1024","input":"sid=x; Path=/{x}","repeat":1023,"path":"/{x}","deletion":false,"unknown":[]},
+  {"id":"attr1025","input":"sid=x; Path=/first; Path=/{x}","repeat":1024,"path":"/first","deletion":false,"unknown":[],"issue":"attribute-too-long"},
+  {"id":"bad-path","input":"sid=x; Path=/first; Path=relative","path":"/account","deletion":false,"unknown":[]},
+  {"id":"bad-samesite","input":"sid=x; SameSite=Strict; SameSite=bad","path":"/account","deletion":false,"unknown":[],"issue":"samesite-invalid"},
+  {"id":"bad-domain","input":"sid=x; Domain=example.org; Domain=","path":null,"deletion":false,"unknown":["key_incomplete"],"issue":"domain-invalid"},
+  {"id":"age-wins","input":"sid=x; Max-Age=1; Max-Age=bad; Expires=01 Jan 70 00:00:00 GMT","path":"/account","expires":0,"deletion":false,"unknown":[]},
+  {"id":"zero-wins","input":"sid=x; Expires=01 Jan 69 00:00:00 GMT; Max-Age=0","path":"/account","expires":3124224000,"deletion":true,"unknown":[]},
+  {"id":"year69","input":"sid=x; Expires=01 Jan 69 00:00:00 GMT","path":"/account","expires":3124224000,"deletion":null,"unknown":["time_unknown"]},
+  {"id":"year70","input":"sid=x; Expires=01 Jan 70 00:00:00 GMT; Expires=bad","path":"/account","expires":0,"deletion":null,"unknown":["time_unknown"],"issue":"expires-unparseable"},
+  {"id":"leap2000","input":"sid=x; Expires=29 Feb 00 00:00:00 GMT","path":"/account","expires":951782400,"deletion":null,"unknown":["time_unknown"]},
+  {"id":"leap1900","input":"sid=x; Expires=29 Feb 1900 00:00:00 GMT","path":"/account","expires":null,"deletion":false,"unknown":[],"issue":"expires-unparseable"}
+]

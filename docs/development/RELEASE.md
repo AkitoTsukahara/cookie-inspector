@@ -17,6 +17,7 @@ node scripts/bench-bridge.cjs
 npm ci --prefix scripts --ignore-scripts
 scripts/node_modules/.bin/playwright-core install chromium --only-shell
 node scripts/browser-check.cjs
+node scripts/scope-browser.cjs
 ```
 
 ブラウザの既存バイナリーは `CHROMIUM_BIN` で選べる。専用の空コンテキストでループバックにのみアクセスする。個人用プロファイル、プロキシの通信記録、実サービスの認証情報を使わない。
@@ -26,12 +27,15 @@ node scripts/browser-check.cjs
 ```sh
 mkdir -p target/fuzz-corpus
 cp fuzz/seeds/* target/fuzz-corpus/
+node scripts/boundaries.cjs
 cargo +nightly fuzz run set_cookie target/fuzz-corpus -- -runs=30000 -max_len=8192 -seed=261
 ```
 
 [検証記録](../research/05-release-checks.md) に環境と結果を記載する。失敗した入力は秘密情報を除き最小化してから回帰テストへ追加する。
 
 ## 配布前の判断
+
+[URL とサフィックスの検証記録](../research/07-scope-comparison.md) に従い、同梱データの版と帰属を確認する。
 
 1. 同一コミットで全ジョブを通し、配布名の利用可否、所有アカウントと公開権限、商標、依存物のライセンスと必要な帰属を確認する。MIT は自作部分に適用する。ロックファイルと配布物を照合し、Gradle ラッパー、Gson、TLS 実装、ルート証明書などの条件を含める。
 2. crates.io は `publish = false` を維持する。公開を決めた crate だけを明示的に許可し、core → report・observe → engine → CLI の依存順にパッケージを検証する。開発用の IDE ヘルパーは一般配布から除く。公開前に空の利用プロジェクトでサンプルを実行する。

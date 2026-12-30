@@ -29,7 +29,7 @@ impl ParsedCookie {
         let Some(attrs) = &self.metadata.attributes else {
             return false;
         };
-        let mut domain_label = host.and_then(domain);
+        let mut domain_label = host.and_then(host_label);
         let mut host_only = true;
         let mut explicit_path = None;
         let (mut age, mut expires) = (None, None);
@@ -89,6 +89,14 @@ fn deletion(age: Option<i64>, expires: Option<i64>, now: Option<i64>) -> Option<
 
 fn trim(s: &str) -> &str {
     s.trim_matches([' ', '\t'])
+}
+
+fn host_label(s: &str) -> Option<Label> {
+    if crate::ipv6_literal(s) {
+        Label::new(s).ok()
+    } else {
+        domain(s)
+    }
 }
 
 fn domain(s: &str) -> Option<Label> {
@@ -180,7 +188,7 @@ pub fn parse_set_cookie(input: &str, ctx: &ParseContext<'_>) -> Result<ParsedCoo
     let mut oversized_attributes = 0;
     let (mut age, mut expires) = (None, None);
     let mut host_only = true;
-    let mut effective_domain = ctx.host.and_then(domain);
+    let mut effective_domain = ctx.host.and_then(host_label);
     let mut path = ctx.request_path.and_then(default_path);
     let mut partition = Some(Partition::Unpartitioned);
     for field in fields.map(trim).filter(|s| !s.is_empty()) {
