@@ -58,3 +58,21 @@ or headers into labels. Debug formatting hides labels, but callers can read
 their contents. Review identifiers before exporting them.
 
 Licensed under MIT.
+
+## Inspect issued attributes
+
+Use `diagnose_issued` on a parsed HTTP response field. Check `diagnose_syntax`
+before parsing for forbidden control characters and `diagnose_response_scopes`
+across all fields of the same response for duplicate keys.
+
+```rust
+use cookie_inspector_core::{diagnose_issued, parse_set_cookie, DiagnosisContext, ParseContext, Scheme};
+
+let cookie = parse_set_cookie("sid=demo; SameSite=None", &ParseContext::default()).unwrap();
+let ctx = DiagnosisContext { scheme: Some(Scheme::Https), ..Default::default() };
+let findings = diagnose_issued(&cookie, &ctx);
+assert!(findings.iter().any(|f| f.rule_id == "samesite-none-insecure"));
+```
+
+A prediction about storage is not a browser observation. Unknown results
+include a reason and the information required to resolve it.

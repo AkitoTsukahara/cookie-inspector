@@ -4,6 +4,8 @@ mod date;
 mod parser;
 pub use parser::*;
 mod diagnosis;
+mod rules;
+pub use rules::*;
 mod history;
 mod observation;
 
