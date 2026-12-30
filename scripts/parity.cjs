@@ -71,11 +71,39 @@ try {
     }
   }
   const invalid = line+'\nAuthorization: Bearer fixture-secret\0';
-  assert.throws(()=>inspect(invalid),e=>!String(e).includes('fixture-secret'));
+  const partial = inspect(invalid);
+  assert(!partial.includes('fixture-secret'));
+  assert.equal(JSON.parse(partial).complete,false);
+  assert.equal(JSON.parse(partial).cookies[1],null);
   const failure = spawnSync('target/debug/cookie-inspector',['inspect','--format','snapshot'],{encoding:'utf8',input:invalid});
   assert.equal(failure.status,2);
   assert.equal(failure.stdout,'');
   assert(!failure.stderr.includes('fixture-secret'));
+  const life = "version=1\n[[cookie]]\nmatch='tenant:sid'\npurpose='session'\n[cookie.require]\nmax_lifetime='1h'";
+  writeFileSync(policyPath,life);
+  for (const [suffix,verdict,reason] of [
+    ['',undefined,null],['; Max-Age=3600',undefined,null],['; Max-Age=3601','violation',null],
+    ['; Max-Age=bad','unknown','invalid_expiry'],['; Expires=01 Jan 70 00:00:10 GMT','unknown','time_unknown']
+  ]) {
+    const data = 'tenant:sid=fixture-secret; Path=/a:b@x=y'+suffix;
+    const js = inspectWithOptions(data,url,life,undefined,'static');
+    const native = execFileSync('target/debug/cookie-inspector',
+      ['inspect','--format','json','--policy',policyPath,'--url',url,'--evidence','static'],{input:data,encoding:'utf8'});
+    assert(!(native+js).includes('fixture-secret'));
+    const doc = JSON.parse(js);
+    assert.deepEqual(doc,JSON.parse(native));
+    assert.equal(doc.cookies[0].key.path,'/a:b@x=y');
+    const cap = doc.findings.find(f=>f.rule==='policy-lifetime');
+    assert.equal(cap?.verdict,verdict);
+    assert.equal(cap?.reason ?? null,reason);
+    assert(doc.findings.every(f=>f.claim!=='observed'));
+  }
+  const mixed = line+'\r\n\r\nCookie:sid=fixture-secret\r\nx=fixture-secret; SameSite=None';
+  const nativeMixed = execFileSync('target/debug/cookie-inspector',['inspect','--format','json'],{input:mixed,encoding:'utf8'});
+  const wasmMixed = inspect(mixed);
+  assert(!(nativeMixed+wasmMixed).includes('fixture-secret'));
+  assert.deepEqual(JSON.parse(nativeMixed),JSON.parse(wasmMixed));
+  assert(JSON.parse(wasmMixed).findings.some(f=>f.line===4 && f.field_index===3 && f.claim==='predicted'));
   writeFileSync(policyPath, contract.policy);
   const snapshots = contract.cases.map(({field, rules, deletion}, index) => {
     const cli = (options) => execFileSync('target/debug/cookie-inspector',

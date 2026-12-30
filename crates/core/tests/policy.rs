@@ -154,3 +154,76 @@ fn explicit_scope_and_lifetime() {
         ["policy-host-only", "policy-prefix", "policy-lifetime"]
     );
 }
+
+#[test]
+fn persistence_cap_is_independent_of_session_duration() {
+    let mut policy = policy();
+    policy.rules[0].require = Requirements {
+        max_lifetime_seconds: Some(60),
+        ..Default::default()
+    };
+    let host = origin("session.example");
+    for (attrs, now, expected) in [
+        ("", None, Some(Verdict::Ok)),
+        ("; Max-Age=59", None, Some(Verdict::Ok)),
+        ("; Max-Age=60", None, Some(Verdict::Ok)),
+        ("; Max-Age=61", None, Some(Verdict::Violation)),
+        (
+            "; Max-Age=bad",
+            None,
+            Some(Verdict::Unknown(ReasonCode::InvalidExpiry)),
+        ),
+        (
+            "; Expires=bad",
+            None,
+            Some(Verdict::Unknown(ReasonCode::InvalidExpiry)),
+        ),
+        (
+            "; Expires=01 Jan 70 00:01:01 GMT",
+            None,
+            Some(Verdict::Unknown(ReasonCode::TimeUnknown)),
+        ),
+        (
+            "; Expires=01 Jan 70 00:01:01 GMT",
+            Some(0),
+            Some(Verdict::Violation),
+        ),
+        (
+            "; Expires=01 Jan 70 00:01:01 GMT",
+            Some(1),
+            Some(Verdict::Ok),
+        ),
+        ("; Expires=01 Jan 70 00:01:01 GMT", Some(61), None),
+        ("; Max-Age=0; Expires=01 Jan 70 00:01:01 GMT", None, None),
+    ] {
+        let mut cookie = parse_set_cookie(
+            &format!("app_id=fixture-secret{attrs}"),
+            &ParseContext {
+                now_unix_seconds: now,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let ctx = PolicyContext {
+            origin: Some(&host),
+            now_unix_seconds: now,
+            ..Default::default()
+        };
+        let result = policy.evaluate_issued(&cookie, &ctx).unwrap();
+        let actual = if result.passed.contains(&Check::Lifetime) {
+            Some(Verdict::Ok)
+        } else {
+            result
+                .findings
+                .iter()
+                .find(|f| f.rule_id == "policy-lifetime")
+                .map(|f| f.verdict)
+        };
+        assert_eq!(actual, expected);
+        cookie.metadata.attributes = None;
+        assert_eq!(
+            policy.evaluate_issued(&cookie, &ctx).unwrap().findings[0].verdict,
+            Verdict::Unknown(ReasonCode::AttributesUnknown)
+        );
+    }
+}

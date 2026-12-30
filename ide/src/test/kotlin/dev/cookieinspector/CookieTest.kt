@@ -217,4 +217,24 @@ class CookieTest : BasePlatformTestCase() {
         } finally { pool.shutdownNow() }
         assertEquals(0L, helpers())
     }
+
+    fun testStaticClaimsAndLifetime() {
+        val policy = "version=1\n[[cookie]]\nmatch='sid'\npurpose='session'\n[cookie.require]\nmax_lifetime='1h'"
+        val rows = Bridge.checkFields(listOf("sid=fixture-secret; SameSite=None", "sid=demo; Max-Age=bad",
+            "sid=demo; Expires=01 Jan 70 00:00:00 GMT", "sid=demo; Max-Age=3601"),policy)
+        assertTrue(rows.flatten().none { it.claim == "observed" })
+        assertTrue(rows[0].none { it.rule == "policy-lifetime" })
+        assertTrue(rows[0].any { it.claim == "predicted" })
+        assertTrue(rows[1].any { it.reason == "invalid_expiry" })
+        assertTrue(rows[2].any { it.reason == "time_unknown" })
+        assertTrue(rows[3].any { it.rule == "policy-lifetime" && it.verdict == "violation" })
+        val static = rows[0].first { it.claim == "static" }
+        for (locale in listOf(java.util.Locale.JAPANESE,java.util.Locale.ENGLISH)) {
+            assertTrue(static.render(locale).contains(message("static",locale)))
+        }
+        val old = Report.render("""{"schema_version":1,"evidence":"static","findings":[{"claim":"observed"}]}""")
+        assertFalse(old.contains("observed"))
+        val partial = Report.render("""{"schema_version":1,"complete":false,"findings":[{"line":3}]}""")
+        assertTrue("L3" in partial && message("partial") in partial)
+    }
 }

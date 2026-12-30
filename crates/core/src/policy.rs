@@ -184,13 +184,20 @@ impl Policy {
             return Ok(result);
         };
         let mut check = |kind: Check, ok: Result<bool, ReasonCode>| {
-            if cookie.metadata.is_deletion == Some(true)
-                && matches!(
-                    kind,
-                    Check::Secure | Check::HttpOnly | Check::SameSite | Check::Lifetime
-                )
-            {
-                return;
+            if matches!(
+                kind,
+                Check::Secure | Check::HttpOnly | Check::SameSite | Check::Lifetime
+            ) {
+                match cookie.metadata.is_deletion {
+                    Some(true) => return,
+                    None => {
+                        result
+                            .findings
+                            .push(make(kind.id(), Verdict::Unknown(ReasonCode::TimeUnknown)));
+                        return;
+                    }
+                    Some(false) => {}
+                }
             }
             let verdict = match ok {
                 Ok(true) => {
@@ -289,15 +296,25 @@ impl Policy {
             );
         }
         if let Some(limit) = req.max_lifetime_seconds {
-            let lifetime = match (cookie.max_age_seconds, cookie.expires_unix_seconds) {
-                (Some(n), _) => Ok(n),
+            let within_limit = match (cookie.max_age_seconds, cookie.expires_unix_seconds) {
+                (Some(n), _) => Ok(n.max(0) as u64 <= limit),
                 (_, Some(t)) => ctx
                     .now_unix_seconds
-                    .map(|now| t.saturating_sub(now))
+                    .map(|now| t.saturating_sub(now).max(0) as u64 <= limit)
                     .ok_or(ReasonCode::TimeUnknown),
-                _ => Err(ReasonCode::AttributesUnknown),
+                _ if attrs.iter().any(|a| {
+                    matches!(
+                        a,
+                        Attribute::MaxAgeSeconds(None) | Attribute::ExpiresUnixSeconds(None)
+                    )
+                }) =>
+                {
+                    Err(ReasonCode::InvalidExpiry)
+                }
+                // Only persisted lifetimes have an explicit duration to cap.
+                _ => Ok(true),
             };
-            check(Check::Lifetime, lifetime.map(|n| n.max(0) as u64 <= limit));
+            check(Check::Lifetime, within_limit);
         }
         Ok(result)
     }

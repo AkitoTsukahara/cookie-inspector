@@ -156,3 +156,32 @@ fn unrelated_missing_order_cannot_invalidate_the_target_flow() {
     events.insert(1, unrelated);
     assert_eq!(inspect(&events), expected);
 }
+
+#[test]
+fn expiry_requires_an_observation_clock_for_deletion() {
+    for (now, expected) in [
+        (None, None),
+        (Some(9), Some(false)),
+        (Some(10), Some(true)),
+        (Some(11), Some(true)),
+    ] {
+        let mut events = flow();
+        let cookie = parse_set_cookie(
+            "session=; Expires=Thu, 01 Jan 1970 00:00:10 GMT",
+            &ParseContext {
+                now_unix_seconds: now,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(cookie.metadata.is_deletion, expected);
+        events[2].observation.cookie = cookie.metadata;
+        events[2].observation.observed_at_unix_seconds = now;
+        let findings = inspect(&events);
+        assert_eq!(findings.contains(&DeletionIssued), expected == Some(true));
+        assert_eq!(
+            findings.contains(&Unknown(ReasonCode::TimeUnknown)),
+            expected.is_none()
+        );
+    }
+}

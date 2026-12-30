@@ -129,7 +129,7 @@ pub fn observe_cdp(
             let name = entry["cookie"]["name"]
                 .as_str()
                 .filter(|s| !s.is_empty())
-                .map(Label::new)
+                .map(Label::cookie_name)
                 .transpose()?;
             if !storage && entry["cookie"]["name"].as_str().is_none() {
                 return Err(CoreError::InvalidMetadata);

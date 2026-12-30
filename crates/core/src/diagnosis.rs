@@ -65,6 +65,8 @@ pub enum ReasonCode {
     PolicyChanged,
     TimeUnknown,
     AttributesUnknown,
+    InvalidExpiry,
+    InvalidField,
 }
 
 impl ReasonCode {
@@ -100,6 +102,8 @@ impl ReasonCode {
             Self::SequenceUnknown => ("sequence_unknown", "supply ordered observations"),
             Self::PolicyChanged => ("policy_changed", "evaluate with the same policy"),
             Self::TimeUnknown => ("time_unknown", "supply the observation time"),
+            Self::InvalidExpiry => ("invalid_expiry", "correct the invalid expiry attribute"),
+            Self::InvalidField => ("invalid_field", "supply a single UTF-8 Set-Cookie field"),
             Self::AttributesUnknown => ("attributes_unknown", "capture issued attributes"),
         }
     }
@@ -124,6 +128,7 @@ pub enum Severity {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Claim {
+    Static,
     Observed,
     Predicted,
 }

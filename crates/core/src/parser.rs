@@ -116,7 +116,7 @@ fn default_path(path: &str) -> Option<Label> {
         return None;
     }
     let parent = path.rsplit_once('/').map(|(p, _)| p).unwrap_or("");
-    Label::new(if parent.starts_with('/') { parent } else { "/" }).ok()
+    Label::cookie_path(if parent.starts_with('/') { parent } else { "/" }).ok()
 }
 
 fn max_age(s: &str) -> Option<i64> {
@@ -138,7 +138,7 @@ fn attribute(name: &str, value: &str) -> Attribute {
         "partitioned" => Attribute::Partitioned,
         "domain" => Attribute::Domain(domain(value.strip_prefix('.').unwrap_or(value))),
         "path" => Attribute::Path(if value.starts_with('/') {
-            Label::new(value).ok()
+            Label::cookie_path(value).ok()
         } else {
             None
         }),
@@ -174,7 +174,7 @@ pub fn parse_set_cookie(input: &str, ctx: &ParseContext<'_>) -> Result<ParsedCoo
     let name = if name.is_empty() {
         None
     } else {
-        Some(Label::new(name)?)
+        Some(Label::cookie_name(name)?)
     };
     let spoof = name.is_none()
         && ["__Host-", "__Secure-"].iter().any(|p| {

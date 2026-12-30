@@ -16,8 +16,18 @@ cookie-inspector inspect fixtures/response.txt --format draft > draft.toml
 
 Read one Set-Cookie field per line from a UTF-8 file or standard input.
 The header name is optional. Do not supply raw HTTP dumps or request headers.
-An empty input or invalid line stops the inspection. By default input is an
-example (`static`). Pass `--url` to declare the response URL (`issued`)
+A colon inside a name such as `tenant:sid` is supported. Use an explicit
+`Set-Cookie:` prefix when the name could be mistaken for a header. Reserved
+request headers such as `Cookie:` and `Authorization:` are rejected as input
+lines. Paths may include `:`, `@` and `=`. Keep secrets out of names and paths.
+
+With mixed input the report includes valid fields and diagnostics for
+rejected lines, including invalid UTF-8. Blank lines do not count as fields.
+An empty file, all-invalid input or an exceeded limit fails with exit code 2.
+Partial input cannot produce a snapshot or policy draft. Use
+`--fail-on-unknown` to fail a CI check on any rejected field.
+
+By default input is an example (`static`). Pass `--url` to declare the response URL (`issued`)
 without making a connection. Use `--now` with Unix seconds to evaluate
 absolute dates and expiring exceptions reproducibly. Set `--evidence static`
 with `--url` to evaluate an example in a known origin, or `--evidence issued`
@@ -68,7 +78,7 @@ explicit `domain`, `path`, `prefix`, a `same_site` list and `max_lifetime` such
 as `12h` (s/m/h/d). Review drafts and replace every `TODO` before use.
 Suppressions use `[[suppress]]` with `rule`, `cookie`, mandatory `reason` and
 optional `expires` as a quoted YYYY-MM-DD date. At midnight UTC on that date
-the exception becomes inactive. Without `--now`, dated exceptions stay inactive.
+the exception becomes inactive. Without a reference time, dated exceptions stay inactive.
 For each rule, cookie patterns must be disjoint. For example, `sid` and `s*`
 overlap. Remove or narrow one of them before running validation, even if an
 exception has expired. Ambiguous policies return exit code 2 in either order.
@@ -86,7 +96,11 @@ exception has expired. Ambiguous policies return exit code 2 in either order.
   verdict, severity, claim, basis and optional remediation or missing evidence.
   `field_index` is the one-based position in `cookies`, counting fields without
   findings and skipping blank input lines. For scope conflicts it identifies
-  the later field. `exception_status` is `active`, `expired`, `time_unknown`
+  the later field. The physical `line` includes blank lines. It is null for
+  fetched responses and snapshots. Check `complete` before using results.
+  A rejected field occupies a null slot in `cookies` and increments
+  `rejected_count`. Inventory only covers parsed fields.
+  `exception_status` is `active`, `expired`, `time_unknown`
   or `null` when no exception matches.
 - `snapshot` schema 1 is the input for `--saved` and `diff`. It stores origin,
   scope, reference time, evidence flag, policy revision and parsed metadata.
@@ -107,7 +121,28 @@ names, lengths, domains and effective paths. Review those fields before sharing.
 For a confirmed deletion, missing Secure, HttpOnly and SameSite flags do not
 trigger ordinary protection requirements. Scope and prefix checks still apply,
 as do acceptance constraints such as SameSite=None with no Secure. Without
-a reference time, Expires alone cannot confirm a deletion. A diff compares
+a reference time, Expires alone cannot confirm a deletion. Missing protection
+flags that would otherwise be violations are then reported as UNKNOWN. A diff compares
 explicit Max-Age durations. Absolute expiry does not establish the original
 duration, so its inventory lifetime is unknown. Time-based policy checks
 still use the remaining lifetime when a reference time is supplied.
+
+## Interpreting time and evidence
+
+`--now` takes precedence. Otherwise `--fetch` samples the local clock once
+when the response arrives. Saved input reuses the recorded time, including
+an unknown time. Text input never reads the clock. JSON reports include
+`reference_time` in Unix seconds and `time_source` (`explicit`, `response`,
+`snapshot` or `unknown`). A valid Max-Age takes precedence over Expires.
+Expiry at the reference second counts as a deletion instruction.
+
+`max_lifetime` caps explicit persistence. A session cookie with no expiry
+satisfies this requirement. This says nothing about how long a browser
+session lasts. A malformed expiry without a usable alternative produces
+`invalid_expiry`. A missing reference time produces `time_unknown`.
+
+A finding's `claim` is `static` for facts about an example, `observed` for
+facts about a declared or fetched response and `predicted` for expected
+browser behavior. The same distinctions appear in SARIF result properties.
+For older reports interpret `observed` under `evidence: static` as an input
+fact. Only a separate browser observation can establish storage or delivery.

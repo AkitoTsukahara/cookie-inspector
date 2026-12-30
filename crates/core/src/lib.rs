@@ -70,6 +70,30 @@ impl Label {
         Ok(Self(text.to_owned()))
     }
 
+    /// Name metadata only. Header detection belongs to the input adapter.
+    pub fn cookie_name(text: &str) -> Result<Self, CoreError> {
+        if text.is_empty()
+            || text.contains(['=', ';', ',', '?', '#', '@'])
+            || text.contains(char::is_control)
+            || text.contains(char::is_whitespace)
+        {
+            return Err(CoreError::InvalidMetadata);
+        }
+        Ok(Self(text.to_owned()))
+    }
+
+    /// A cookie path may contain URL punctuation but never a query or fragment.
+    pub fn cookie_path(text: &str) -> Result<Self, CoreError> {
+        if !text.starts_with('/')
+            || text.contains([';', '?', '#'])
+            || text.contains(char::is_control)
+            || text.contains(char::is_whitespace)
+        {
+            return Err(CoreError::InvalidMetadata);
+        }
+        Ok(Self(text.to_owned()))
+    }
+
     pub fn as_str(&self) -> &str {
         &self.0
     }
