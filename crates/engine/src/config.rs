@@ -157,6 +157,14 @@ pub fn validate(input: &str) -> Result<Settings> {
         }
         rules.push(rule);
     }
+    // Matching must be unambiguous even when a deadline passes or time is unknown.
+    for (index, entry) in c.suppress.iter().enumerate() {
+        if c.suppress[..index].iter().any(|previous| {
+            previous.rule == entry.rule && overlaps(previous.cookie.as_str(), entry.cookie.as_str())
+        }) {
+            return Err(Error::Policy);
+        }
+    }
     for entry in &mut c.suppress {
         if entry.reason.trim().is_empty() || entry.cookie.as_str().matches('*').count() > 1 {
             return Err(Error::Policy);

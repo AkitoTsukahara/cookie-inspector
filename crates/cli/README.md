@@ -51,6 +51,9 @@ as `12h` (s/m/h/d). Review drafts and replace every `TODO` before use.
 Suppressions use `[[suppress]]` with `rule`, `cookie`, mandatory `reason` and
 optional `expires` as a quoted YYYY-MM-DD date. At midnight UTC on that date
 the exception becomes inactive. Without `--now`, dated exceptions stay inactive.
+For each rule, cookie patterns must be disjoint. For example, `sid` and `s*`
+overlap. Remove or narrow one of them before running validation, even if an
+exception has expired. Ambiguous policies return exit code 2 in either order.
 
 | Exit | Meaning |
 |---|---|
@@ -63,8 +66,14 @@ the exception becomes inactive. Without `--now`, dated exceptions stay inactive.
 - `text` is the default. `json` schema 1 includes evidence, normalized cookies,
   findings, unknown_count and inventory. Each finding includes a rule, source,
   verdict, severity, claim, basis and optional remediation or missing evidence.
+  `field_index` is the one-based position in `cookies`, counting fields without
+  findings and skipping blank input lines. For scope conflicts it identifies
+  the later field. `exception_status` is `active`, `expired`, `time_unknown`
+  or `null` when no exception matches.
 - `snapshot` schema 1 is the input for `--saved` and `diff`. It stores origin,
   scope, reference time, evidence flag, policy revision and parsed metadata.
+  Inconsistent scope or expiry metadata causes an input error. The original
+  request path is not stored, so a default path cannot be verified in full.
   Only use trusted snapshots. Do not edit derived fields by hand.
 - `diff --format json` returns before/after scope and policy, blockers and changes.
 - `sarif` emits SARIF 2.1.0 results with rule IDs, messages and levels.

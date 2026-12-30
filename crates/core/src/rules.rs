@@ -377,28 +377,42 @@ fn check_limits(
 
 /// Compare fields from a single response. Only compare complete, same-partition keys.
 pub fn diagnose_response_scopes(cookies: &[ParsedCookie]) -> Vec<Finding> {
+    indexed_response_scopes(cookies)
+        .into_iter()
+        .map(|(_, finding)| finding)
+        .collect()
+}
+
+/// Pair each scope finding with the zero-based index of the triggering field.
+pub fn indexed_response_scopes(cookies: &[ParsedCookie]) -> Vec<(usize, Finding)> {
     let mut seen = std::collections::BTreeSet::new();
     let mut groups = std::collections::BTreeSet::new();
     let mut out = Vec::new();
-    for cookie in cookies {
+    for (index, cookie) in cookies.iter().enumerate() {
         let Some(key) = &cookie.key else { continue };
         if !seen.insert(key) {
-            out.push(finding(
-                cookie,
-                "duplicate-in-response",
-                Low,
-                Violation,
-                "rfc6265bis-22 §5.7 step 23",
-                "Issue once per scope.",
+            out.push((
+                index,
+                finding(
+                    cookie,
+                    "duplicate-in-response",
+                    Low,
+                    Violation,
+                    "rfc6265bis-22 §5.7 step 23",
+                    "Issue once per scope.",
+                ),
             ));
         } else if !groups.insert((&key.name, &key.partition)) {
-            out.push(finding(
-                cookie,
-                "scope-collision",
-                Medium,
-                Violation,
-                "rfc6265bis-22 §8.6",
-                "Check overlapping scopes for the same name.",
+            out.push((
+                index,
+                finding(
+                    cookie,
+                    "scope-collision",
+                    Medium,
+                    Violation,
+                    "rfc6265bis-22 §8.6",
+                    "Check overlapping scopes for the same name.",
+                ),
             ));
         }
     }

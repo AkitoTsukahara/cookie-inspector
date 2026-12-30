@@ -20,6 +20,12 @@ fn suppression_requires_unexpired_deadline() {
         let result = batch.evaluate(Some(&settings)).unwrap();
         assert_eq!(result.failed(Some(Severity::Medium), false), failed);
         assert_eq!(result.rows[0].inactive_exception, failed);
+        let expected = match now {
+            None => "time_unknown",
+            Some(0) => "active",
+            _ => "expired",
+        };
+        assert_eq!(result.json()["findings"][0]["exception_status"], expected);
     }
 }
 
@@ -80,4 +86,90 @@ fn shared_release_contract() {
             .iter()
             .any(|d| d["subject"] == expected["subject"] && d["change"] == expected["change"])
     );
+}
+
+#[test]
+fn snapshot_invariants_and_round_trips() {
+    let mut batch = Batch::new(Some("https://app.example.org"), "login", Some(10), true).unwrap();
+    for field in [
+        "sid=fixture-secret; Path=/old; Path=/; Max-Age=0; Max-Age=bad; Expires=Thu, 01 Jan 1970 00:01:00 GMT",
+        "sid=demo; Domain=example.org; Path=/other; Max-Age=1",
+        "x=demo; Partitioned; Secure; Path=/",
+        "x=demo; Path=relative",
+        "x=demo; Domain=; Path=/",
+        "x=demo; Expires=Thu, 01 Jan 1970 00:00:00 GMT",
+    ] {
+        batch.add_field(field, Some("/app/page")).unwrap();
+    }
+    let original = serde_json::to_value(&batch).unwrap();
+    Batch::load(&original.to_string()).unwrap();
+    for (pointer, value) in [
+        ("/0/key/path", "/elsewhere".into()),
+        ("/0/key/domain", "other.org".into()),
+        ("/0/key/host_only", false.into()),
+        ("/0/key/partition", serde_json::json!({"Key":"site"})),
+        ("/0/max_age_seconds", 1.into()),
+        ("/0/metadata/is_deletion", false.into()),
+        ("/0/key", serde_json::Value::Null),
+        ("/1/key/domain", "app.example.org".into()),
+        ("/1/key/host_only", true.into()),
+        ("/2/key", original["cookies"][3]["key"].clone()),
+        ("/3/key/path", "relative".into()),
+        ("/5/expires_unix_seconds", 1.into()),
+        ("/5/metadata/is_deletion", false.into()),
+    ] {
+        let mut data = original.clone();
+        *data["cookies"].pointer_mut(pointer).unwrap() = value;
+        assert!(
+            matches!(Batch::load(&data.to_string()), Err(Error::Snapshot)),
+            "{pointer}"
+        );
+    }
+}
+
+#[test]
+fn field_numbers_include_quiet_fields_and_scope_findings() {
+    let report: serde_json::Value = serde_json::from_str(&inspect(
+        "ok=fixture-secret; Secure; HttpOnly; SameSite=Lax\nsid=demo; Path=/\nsid=demo; Path=/other\nsid=demo; Path=/other",
+        Some("https://app.example.org"),None).unwrap()).unwrap();
+    let rows = report["findings"].as_array().unwrap();
+    assert!(rows.iter().all(|r| r["field_index"] != 1));
+    for (rule, index) in [
+        ("secure-missing", 2),
+        ("scope-collision", 3),
+        ("duplicate-in-response", 4),
+    ] {
+        assert!(
+            rows.iter()
+                .any(|r| r["rule"] == rule && r["field_index"] == index)
+        );
+    }
+    assert!(!report.to_string().contains("fixture-secret"));
+}
+
+#[test]
+fn independent_suppressions_remain_valid() {
+    let settings = validate(
+        r#"
+        version=1
+        [[suppress]]
+        rule="secure-missing"
+        cookie="sid*"
+        reason="test"
+        [[suppress]]
+        rule="secure-missing"
+        cookie="theme"
+        reason="test"
+        [[suppress]]
+        rule="samesite-absent"
+        cookie="sid"
+        reason="test"
+    "#,
+    )
+    .unwrap();
+    let mut batch = Batch::new(Some("https://example.org"), "login", None, true).unwrap();
+    batch.add_field("sid=demo; HttpOnly", Some("/")).unwrap();
+    let result = batch.evaluate(Some(&settings)).unwrap();
+    assert!(!result.failed(Some(Severity::Low), false));
+    assert_eq!(result.rows.iter().filter(|r| r.suppressed).count(), 2);
 }

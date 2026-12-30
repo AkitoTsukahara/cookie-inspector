@@ -75,4 +75,40 @@ class CookieTest : BasePlatformTestCase() {
         }
         assertTrue(Report.render(contract["diff"].toString()).contains("weakened | secure"))
     }
+    fun testCommentAndEncodedLiteral() {
+        myFixture.enableInspections(CookieInspection())
+        val source = """
+            class Review {
+                void run(String suffix) {
+                    header("Set-Cookie", "sid=test%20ok; SameSite=None");
+                    // header("Set-Cookie", "sid=demo; SameSite=None");
+                    /* header("Set-Cookie", "sid=demo; SameSite=None"); */
+                    header("Set-Cookie", "sid=demo; SameSite=None" + suffix);
+                }
+            }
+        """.trimIndent()
+        myFixture.configureByText("Review.java", source)
+        val hits = myFixture.doHighlighting().filter { it.description?.contains("samesite-none-insecure") == true }
+        assertEquals(listOf(source.indexOf("Set-Cookie")), hits.map { it.startOffset })
+        assertEquals("Set-Cookie", source.substring(hits.single().startOffset, hits.single().endOffset))
+    }
+
+    fun testRawEncodedHeaderAndTemplate() {
+        myFixture.enableInspections(CookieInspection())
+        myFixture.configureByText("response.txt",
+            "Set-Cookie: sid=test%20ok; SameSite=None\nSet-Cookie: sid=%s; SameSite=None")
+        val hits = myFixture.doHighlighting().filter { it.description?.contains("samesite-none-insecure") == true }
+        assertEquals(listOf(0), hits.map { it.startOffset })
+    }
+
+    fun testFindingTargetsAndExceptions() {
+        val text = Report.render("""{"schema_version":1,"evidence":"issued","findings":[
+            {"field_index":1,"name":"sid","rule":"secure-missing","severity":"high","source":"general","suppressed":true,"value":"fixture-secret"},
+            {"field_index":2,"name":"sid","rule":"policy-secure","source":"policy","inactive_exception":true,"suppressed":false},
+            {"field_index":3,"name":"theme","rule":"secure-missing","source":"general","suppressed":false}
+        ]}""")
+        assertTrue(text, "#1 sid" in text && "#2 sid" in text && "#3 theme" in text)
+        assertTrue(text, "high" in text && "general" in text && "Report-only" in text)
+        assertTrue(text, "suppressed" in text && "inactive exception" in text && "fixture-secret" !in text)
+    }
 }
