@@ -9,7 +9,7 @@ import com.intellij.psi.*
 import com.intellij.psi.util.PsiTreeUtil
 import java.util.concurrent.CancellationException
 
-private const val POLICY = "cookie-inspector.toml"
+internal const val POLICY = "cookie-inspector.toml"
 private const val LIMIT = 262144
 private val field = Regex("""(?im)^[ \t]*Set-Cookie:[ \t]*([^\r\n]+)|(["'])Set-Cookie\2[ \t]*[:,][ \t]*(["'])([^"'\r\n]+)\3\s*+(?=[,;)}]|\z)""")
 private val unencodedPercent = Regex("""%(?![0-9a-fA-F]{2})""")
@@ -40,43 +40,113 @@ private fun extractLiterals(file: PsiFile): List<Pair<TextRange, String>> {
     }.take(257).toList()
 }
 
+internal data class Hit(val range: TextRange, val text: String, val rules: Set<String>,
+                        val unknown: Boolean, val violation: Boolean = false)
+
+private fun policyFor(file: PsiFile): Pair<PsiFile?, String> {
+    if (file.name == POLICY) return file to POLICY
+    val index = com.intellij.openapi.roots.ProjectFileIndex.getInstance(file.project)
+    val root = index.getContentRootForFile(file.virtualFile) ?: return null to message("outside")
+    var dir = file.virtualFile.parent
+    var prefix = ""
+    while (dir != null && index.getContentRootForFile(dir) == root) {
+        val candidate = dir.findChild(POLICY)
+        if (candidate != null) {
+            if (candidate.canonicalFile != candidate || candidate.isDirectory || !index.isInContent(candidate))
+                throw Failure("unreadable")
+            return (file.manager.findFile(candidate) ?: throw Failure("unreadable")) to prefix + POLICY
+        }
+        if (dir == root) break
+        prefix += "../"
+        dir = dir.parent
+    }
+    return null to message("none")
+}
+
+internal fun analyze(file: PsiFile): List<Hit> {
+    if (!file.isPhysical || file.virtualFile == null) return emptyList()
+    val config = file.name == POLICY
+    // Never export an arbitrary first character from an unchecked file.
+    fun failure(code: String, range: TextRange = TextRange.EMPTY_RANGE, info: String = "") =
+        listOf(Hit(range, "UNKNOWN | " + message(code) + " " + info, setOf(code), true))
+    if (file.textLength > LIMIT) return failure("size")
+    val literals = if (config) emptyList() else extractLiterals(file)
+    if (!config && literals.isEmpty()) return emptyList()
+    val anchor = literals.firstOrNull()?.first ?: TextRange.EMPTY_RANGE
+    var source = ""
+    try {
+        val (policy, label) = policyFor(file)
+        source = label
+        if ((policy?.textLength ?: 0) > LIMIT) return failure("size", anchor, label)
+        val rows = Bridge.checkFields(literals.map { it.second }, policy?.text)
+        return literals.zip(rows).mapNotNull { (literal, messages) ->
+            if (messages.isEmpty()) null else Hit(literal.first,
+                messages.joinToString(" • ") { it.render() } + " | " + label,
+                messages.map { it.rule }.toSet(), messages.any { it.verdict == "unknown" },
+                messages.any { it.verdict == "violation" })
+        }
+    } catch (e: ProcessCanceledException) { throw e }
+    catch (e: CancellationException) { throw e }
+    catch (_: InputLimit) { return failure("limit", anchor, source) }
+    catch (e: Failure) {
+        val range = if (config && e.code == "policy") {
+            val document = file.viewProvider.document ?: return failure(e.code)
+            val start = document.getLineStartOffset((e.line-1).coerceIn(0, document.lineCount-1))
+            val line = file.text.substring(start).substringBefore('\n')
+            val key = Regex("""^\s*([A-Za-z_][A-Za-z_0-9-]*)\s*=""").find(line)?.groups?.get(1)
+            // Only known keys may be exported verbatim by IDEA.
+            if (key != null && key.value in keys.values.flatten()) TextRange(start + key.range.first, start + key.range.last + 1)
+            else TextRange(start, start)
+        } else anchor
+        return failure(e.code, range, "$source ${e.detail} #${e.line}")
+    } catch (_: Exception) { return failure("failed", anchor) }
+}
+
 class CookieInspection : LocalInspectionTool() {
     override fun buildVisitor(holder: ProblemsHolder, isOnTheFly: Boolean): PsiElementVisitor =
         object : PsiElementVisitor() {
             override fun visitFile(file: PsiFile) {
-                if (!file.isPhysical || file.textLength == 0 || file.textLength > LIMIT) return
-                val isPolicy = file.name == POLICY
-                val literals = if (isPolicy) emptyList() else extractLiterals(file)
-                if (!isPolicy && literals.isEmpty()) return
-                fun unknown(message: String) = holder.registerProblem(file, message,
-                    ProblemHighlightType.WEAK_WARNING, literals.firstOrNull()?.first ?: TextRange(0, 1))
-                val policy = if (isPolicy) file else file.containingDirectory?.findFile(POLICY)
-                if ((policy?.textLength ?: 0) > LIMIT) return unknown("UNKNOWN | Policy too large")
-                try {
-                    val rows = Bridge.checkFields(literals.map { it.second }, policy?.text)
-                        ?: return unknown("UNKNOWN | Invalid cookie-inspector.toml policy")
-                    literals.zip(rows).forEach { (literal, messages) ->
-                        if (messages.isNotEmpty()) {
-                            val level = if (messages.any { "Violation" in it })
-                                ProblemHighlightType.GENERIC_ERROR_OR_WARNING else ProblemHighlightType.WEAK_WARNING
-                            holder.registerProblem(file, messages.joinToString(" • "), level,
-                                literal.first)
-                        }
-                    }
-                } catch (e: ProcessCanceledException) { throw e }
-                catch (e: CancellationException) { throw e }
-                catch (_: InputLimit) { unknown("UNKNOWN | Cookie Inspector input limit exceeded") }
-                catch (_: Exception) { unknown("UNKNOWN | Cookie Inspector engine unavailable") }
+                for (hit in analyze(file)) holder.registerProblem(file, hit.text,
+                    if (hit.violation) ProblemHighlightType.GENERIC_ERROR_OR_WARNING
+                    else ProblemHighlightType.WEAK_WARNING, hit.range)
             }
         }
+}
+
+private val keys = mapOf(
+    "" to listOf("version", "default_mode"),
+    "[[cookie]]" to listOf("match", "origin", "purpose", "owner"),
+    "[cookie.require]" to listOf("secure", "http_only", "same_site", "domain", "host_only",
+        "partitioned", "prefix", "path", "max_lifetime"),
+    "[[suppress]]" to listOf("rule", "cookie", "reason", "expires")
+)
+
+internal fun candidates(before: String): List<String> {
+    val lines = before.lines()
+    val current = lines.last().substringBefore('#').trimStart()
+    val section = lines.dropLast(1).lastOrNull { it.trimStart().startsWith("[") }
+        ?.substringBefore('#')?.trim().orEmpty()
+    val options = keys[section].orEmpty()
+    if ('=' !in current) return options + listOf("[[cookie]]", "[[suppress]]") +
+        if (section == "[[cookie]]") listOf("[cookie.require]") else emptyList()
+    val key = current.substringBefore('=').trim()
+    if (key !in options) return emptyList()
+    val values = when (key) {
+        "purpose" -> listOf("session", "auth-refresh", "csrf-token", "preference", "analytics", "third-party-embed", "other")
+        "default_mode" -> listOf("report-only", "discovery")
+        "same_site" -> listOf("Strict", "Lax", "None")
+        "secure","http_only","host_only","partitioned" -> return listOf("true","false")
+        "rule" -> listOf("secure-missing", "httponly-missing", "samesite-none-insecure", "samesite-absent", "policy-secure")
+        else -> emptyList()
+    }
+    val rhs = current.substringAfter('=').trim()
+    return if ('"' in rhs || '\'' in rhs) values else values.map { if (key == "same_site" && !rhs.startsWith("[")) "[\"$it\"]" else "\"$it\"" }
 }
 
 class PolicyCompletion : CompletionContributor() {
     override fun fillCompletionVariants(parameters: CompletionParameters, result: CompletionResultSet) {
         if (parameters.originalFile.name != POLICY) return
-        listOf("version", "default_mode", "[[cookie]]", "match", "origin", "purpose",
-            "[cookie.require]", "secure", "http_only", "same_site", "domain", "host_only",
-            "partitioned", "prefix", "path", "max_lifetime", "[[suppress]]", "reason", "expires")
+        candidates(parameters.editor.document.charsSequence.subSequence(0, parameters.offset).toString())
             .forEach { result.addElement(LookupElementBuilder.create(it)) }
     }
 }

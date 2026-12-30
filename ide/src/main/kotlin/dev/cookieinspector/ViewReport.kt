@@ -7,6 +7,7 @@ import com.intellij.openapi.ui.DialogWrapper
 import com.intellij.ui.components.JBScrollPane
 import com.intellij.ui.components.JBTextArea
 import java.awt.Dimension
+import com.intellij.openapi.progress.*
 
 internal object Report {
     private fun JsonObject.field(key: String) = get(key)?.takeIf { it.isJsonPrimitive }?.asString
@@ -15,7 +16,7 @@ internal object Report {
     fun render(input: String): String {
         require(input.length <= 2_097_152 && input.toByteArray().size <= 2_097_152)
         val root = JsonParser.parseString(input).asJsonObject
-        require(root.field("schema_version") == "1")
+        require(root["schema_version"]?.toString() == "1")
         return buildString {
             when {
                 root.has("findings") -> {
@@ -67,11 +68,26 @@ internal object Report {
 class ViewReport : AnAction() {
     override fun actionPerformed(e: AnActionEvent) {
         val document = e.getData(CommonDataKeys.EDITOR)?.document
-        val summary = try {
-            require(document != null && document.textLength <= 2_097_152)
-            Report.render(document.text)
-        } catch (_: Exception) { "UNKNOWN | Open a supported Cookie Inspector JSON report (up to 2 MiB)." }
-        object : DialogWrapper(e.project) {
+        val project = e.project ?: return
+        val input = document?.takeIf { it.textLength <= 2_097_152 }?.immutableCharSequence
+        object : Task.Backgroundable(project, "Cookie Inspector", true) {
+            var summary = ""
+            override fun run(indicator: ProgressIndicator) {
+                summary = try {
+                    Report.render(requireNotNull(input).toString())
+                } catch (e: ProcessCanceledException) { throw e }
+                  catch (e: java.util.concurrent.CancellationException) { throw e }
+                  catch (_: RuntimeException) { "UNKNOWN | " + message("report") }
+                indicator.checkCanceled()
+            }
+            override fun onSuccess() {
+                if (!project.isDisposed) display(project, summary)
+            }
+        }.queue()
+    }
+
+    private fun display(project: com.intellij.openapi.project.Project, summary: String) {
+        object : DialogWrapper(project) {
             init { title = "Cookie Inspector"; init() }
             override fun createCenterPanel() = JBScrollPane(JBTextArea(summary).apply {
                 isEditable = false

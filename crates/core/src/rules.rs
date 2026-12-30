@@ -78,6 +78,20 @@ pub fn evaluate_issued(
             "Observe the response attributes.",
         ));
     }
+    // Deletions can still be rejected for prefix, partition, scope, size
+    // or SameSite=None constraints. Missing protection flags are irrelevant.
+    if cookie.metadata.is_deletion == Some(true) {
+        let skipped = [
+            "secure-missing",
+            "httponly-missing",
+            "samesite-absent",
+            "samesite-none",
+            "lifetime-exceeds-cap",
+        ];
+        findings.retain(|f| !skipped.contains(&f.rule_id));
+        checks.retain(|(id, _)| !skipped.contains(id));
+        checks.extend(skipped.map(|id| (id, Verdict::NotApplicable)));
+    }
     checks.extend(findings.iter().map(|f| (f.rule_id, f.verdict)));
     IssuedEvaluation { findings, checks }
 }

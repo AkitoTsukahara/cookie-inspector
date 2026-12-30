@@ -9,8 +9,15 @@
       groupName="Security" enabledByDefault="true" level="WARNING"
       implementationClass="dev.cookieinspector.CookieInspection"/>
     <completion.contributor language="any" implementationClass="dev.cookieinspector.PolicyCompletion"/>
+    <editorFactoryDocumentListener implementation="dev.cookieinspector.PolicyChanges"/>
   </extensions>
+  <applicationListeners>
+    <listener class="dev.cookieinspector.PolicyChanges" topic="com.intellij.openapi.vfs.newvfs.BulkFileListener"/>
+  </applicationListeners>
   <actions>
+    <action id="dev.cookieinspector.Review" class="dev.cookieinspector.ProjectReview" text="Review Cookie Inspector Findings">
+      <add-to-group group-id="ToolsMenu" anchor="last"/>
+    </action>
     <action id="dev.cookieinspector.View" class="dev.cookieinspector.ViewReport"
             text="View Cookie Inspector Report" description="Review the active metadata report or comparison">
       <add-to-group group-id="ToolsMenu" anchor="last"/>

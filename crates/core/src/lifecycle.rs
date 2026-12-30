@@ -52,8 +52,9 @@ impl Attributes {
         }
         let lifetime = match (age, expires, o.observed_at_unix_seconds) {
             (Some(n), _, _) => Lifetime::Seconds(n.max(0)),
-            (_, Some(t), Some(now)) => Lifetime::Seconds(t.saturating_sub(now).max(0)),
-            (_, Some(_), None) => Lifetime::Unknown,
+            // An absolute expiry does not establish the original duration.
+            // Evaluate remaining time against policy at observation, never as a relative attribute.
+            (_, Some(_), _) => Lifetime::Unknown,
             _ => Lifetime::Session,
         };
         Some(Self {

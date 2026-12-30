@@ -20,12 +20,22 @@ selected with `-PlocalIde=/path/to/IDE` (on macOS, use the Contents directory).
   line and quoted header pairs such as `setHeader("Set-Cookie", "sid=demo; Secure")`.
   Percent-encoded literals such as `test%20ok` are supported. The inspection
   skips comments identified by the language plugin, interpolated or escaped
-  fields and files over 262,144 characters. Without a language plugin,
+  fields. Without a language plugin,
   Java-like text uses a limited fallback for line and block comments.
   Dynamic expressions, templates and full language parsing are out of scope.
-- Put `cookie-inspector.toml` next to the inspected file. Invoke basic
-  completion for key suggestions. The editor validates the policy using the
+- The nearest `cookie-inspector.toml` applies up to the current content root.
+  A nested file replaces its parent. A broken policy stops policy evaluation.
+  Diagnostics show the relative source or why only general checks ran.
+  Outside project content, only general checks run. Changing, creating or
+  removing the policy refreshes open editors. Invoke basic completion for
+  section-specific keys and common values. The editor validates the policy using the
   Rust engine. An origin-specific rule may remain UNKNOWN in source code.
+- Choose **Tools → Review Cookie Inspector Findings** to scan text files
+  in project content. Set a path substring, a rule ID or UNKNOWN, click
+  **Filter**, then double-click a row to open its source. Use the same action
+  again after editing. Exclude generated directories in the project structure.
+  Each row represents a location and may cover multiple rules. No results
+  are persisted. Templates and dynamically assembled headers are skipped.
 - Open a schema 1 diagnosis, inventory or comparison JSON file in the editor
   and choose **Tools → View Cookie Inspector Report**. A diagnostic report
   shows the field number and cookie name, severity, general or report-only
@@ -44,7 +54,7 @@ The inspection underlines only the header name because IDEA exports the
 highlighted text. Other IDE inspections may include literal values in their
 own reports. Review the entire export before sharing it.
 
-Inspection skips source files over 262,144 UTF-16 code units. For eligible
+Files over 262,144 UTF-16 code units are marked UNKNOWN when passed to the inspection. For eligible
 files, exceeding 256 extracted fields, 16 KiB per field or 1 MiB for the
 UTF-8 bridge request (including JSON and policy) produces UNKNOWN. Exported
 Cookie Inspector highlights cover only the header name. Other inspections

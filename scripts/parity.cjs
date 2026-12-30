@@ -43,7 +43,11 @@ try {
       assert.deepEqual(result,JSON.parse(native));
       assert.equal(result.evidence,evidence);
       assert.equal(result.cookies[0].metadata.is_deletion,deletion);
-      assert.equal(result.findings.find(f=>f.rule==='secure-missing')?.exception_status,status);
+      assert.equal(result.findings.find(f=>f.rule==='secure-missing')?.exception_status,deletion ? undefined : status);
+      const activeCookie = timed.split('; Expires')[0];
+      const activeReport = JSON.parse(inspectWithOptions(activeCookie,url,config,now,evidence));
+      assert.equal(activeReport.findings.find(f=>f.rule==='secure-missing').exception_status,status);
+      assert.deepEqual(activeReport, JSON.parse(execFileSync('target/debug/cookie-inspector',args,{input:activeCookie})));
     }
   }
   for (const time of [NaN, Infinity, 1.5, 2**53]) assert.throws(()=>inspectWithOptions(timed,url,config,time));
