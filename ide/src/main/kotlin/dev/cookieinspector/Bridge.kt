@@ -9,13 +9,19 @@ import java.util.concurrent.TimeUnit
 
 internal class InputLimit : IllegalArgumentException("Input limit exceeded")
 
+internal class Failure(val code: String, val line: Int = 1, val detail: String = "") : RuntimeException(code)
+
 internal object Bridge {
+    private val permits = java.util.concurrent.Semaphore(2, true)
+    internal fun resource(os: String, arch: String, name: String) =
+        javaClass.getResourceAsStream("/native/$os-$arch/$name") ?: throw Failure("unsupported")
+
     // Never look up executables in the project or on PATH.
     private val executable by lazy {
         val os = System.getProperty("os.name").substringBefore(" ").lowercase()
         val arch = System.getProperty("os.arch")
         val name = "cookie-inspector-ide" + if (os == "windows") ".exe" else ""
-        val stream = requireNotNull(javaClass.getResourceAsStream("/native/$os-$arch/$name"))
+        val stream = resource(os, arch, name)
         stream.use {
             val dir = Files.createTempDirectory("cookie-inspector-")
             dir.toFile().deleteOnExit()
@@ -32,8 +38,17 @@ internal object Bridge {
                           cancel: () -> Unit = { ProgressManager.checkCanceled() }): String {
         if (input.size > 1_048_576) throw InputLimit()
         cancel()
-        val process = ProcessBuilder(executable.absolutePath)
-            .directory(executable.parentFile).redirectError(ProcessBuilder.Redirect.DISCARD).start()
+        while (!permits.tryAcquire(20, TimeUnit.MILLISECONDS)) cancel()
+        try {
+            return run(input, timeoutMs, cancel)
+        } finally {
+            permits.release()
+        }
+    }
+
+    private fun run(input: ByteArray, timeoutMs: Long, cancel: () -> Unit): String {
+        val process = try { ProcessBuilder(executable.absolutePath)
+            .directory(executable.parentFile).redirectError(ProcessBuilder.Redirect.DISCARD).start() } catch (_: java.io.IOException) { throw Failure("launch") }
         try {
             val io = CompletableFuture.supplyAsync {
                 process.outputStream.use { it.write(input) }
@@ -42,7 +57,7 @@ internal object Bridge {
             val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs)
             while (true) {
                 cancel()
-                check(System.nanoTime() < deadline)
+                if (System.nanoTime() >= deadline) throw Failure("timeout")
                 if (process.waitFor(20, TimeUnit.MILLISECONDS)) break
             }
             check(process.exitValue() == 0)
@@ -50,18 +65,19 @@ internal object Bridge {
             check(data.size <= 2_097_152)
             return data.toString(Charsets.UTF_8)
         } finally {
-            if (process.isAlive) process.destroyForcibly()
+            if (process.isAlive) process.destroyForcibly().waitFor()
         }
     }
 
-    fun checkFields(fields: List<String>, policy: String?): List<List<String>>? {
+    fun checkFields(fields: List<String>, policy: String?): List<List<Diagnostic>> {
         if (fields.size > 256 || fields.any { it.toByteArray().size > 16_384 }) throw InputLimit()
-        val request = Gson().toJson(mapOf("fields" to fields, "policy" to policy))
+        val request = Gson().toJson(mapOf("protocol" to 2, "fields" to fields, "policy" to policy))
         val result = JsonParser.parseString(exchange(request.toByteArray())).asJsonObject
         if (result.get("error")?.asString == "input_limit") throw InputLimit()
-        if (result.has("error")) return null
+        check(result["protocol"].asInt == 2)
+        if (result.has("error")) throw Failure("policy", result["line"].asInt, result["code"].asString)
         return result.getAsJsonArray("rows").map { row ->
-            row.asJsonArray.map { it.asString.replace("Unknown(", "UNKNOWN(") }
+            row.asJsonArray.map { Diagnostic.read(it.asJsonObject) }
         }.also { check(it.size == fields.size) }
     }
 }

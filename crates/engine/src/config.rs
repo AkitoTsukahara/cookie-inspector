@@ -44,7 +44,7 @@ pub(crate) struct Suppression {
     rule: Label,
     cookie: Label,
     pub reason: String,
-    expires: Option<String>,
+    expires: Option<toml::Spanned<String>>,
     #[serde(skip)]
     deadline: Option<i64>,
 }
@@ -98,20 +98,67 @@ pub struct Settings {
     pub(crate) suppress: Vec<Suppression>,
 }
 pub fn validate(input: &str) -> Result<Settings> {
+    validate_located(input).map_err(|_| Error::Policy)
+}
+
+/// One-based line and a closed diagnostic code. Parser messages may contain source.
+pub fn validate_located(input: &str) -> std::result::Result<Settings, (usize, &'static str)> {
+    let mut location = (1, "policy");
+    validate_inner(input, &mut location).map_err(|_| location)
+}
+
+fn validate_inner(input: &str, location: &mut (usize, &'static str)) -> Result<Settings> {
+    let line = |offset: usize| {
+        input.as_bytes()[..offset.min(input.len())]
+            .iter()
+            .filter(|b| **b == b'\n')
+            .count()
+            + 1
+    };
+
     if input.len() > MAX_INPUT_BYTES {
         return Err(Error::Policy);
     }
-    let mut c: Config = toml::from_str(input).map_err(|_| Error::Policy)?;
+    let mut c: Config = toml::from_str(input).map_err(|err| {
+        let code = if err.message().contains("duplicate") {
+            "duplicate"
+        } else if err.message().contains("unknown field") {
+            "key"
+        } else {
+            "syntax"
+        };
+        *location = (line(err.span().map_or(0, |s| s.start)), code);
+        Error::Policy
+    })?;
+    let mut positions = std::collections::BTreeMap::<_, Vec<usize>>::new();
+    for (index, text) in input.lines().enumerate() {
+        if let Some((key, _)) = text.split_once('=') {
+            positions.entry(key.trim()).or_default().push(index + 1);
+        }
+    }
+    let locate = |key: &'static str, index: usize| {
+        (
+            positions
+                .get(key)
+                .and_then(|v| v.get(index))
+                .copied()
+                .unwrap_or(1),
+            key,
+        )
+    };
+    *location = locate("version", 0);
     if c.version == 0 || c.cookie.len() > MAX_FIELDS || c.suppress.len() > MAX_FIELDS {
         return Err(Error::Policy);
     }
+    *location = locate("default_mode", 0);
     let mode = match c.default_mode.as_deref().unwrap_or("report-only") {
         "report-only" => PolicyMode::ReportOnly,
         "discovery" => PolicyMode::Discovery,
         _ => return Err(Error::Policy),
     };
     let mut rules: Vec<PolicyRule> = vec![];
-    for item in c.cookie {
+    for (index, item) in c.cookie.into_iter().enumerate() {
+        *location = locate("purpose", index);
         let purpose = match item.purpose.as_str() {
             "session" => Purpose::Session,
             "auth-refresh" => Purpose::AuthRefresh,
@@ -122,6 +169,7 @@ pub fn validate(input: &str) -> Result<Settings> {
             "other" => Purpose::Other,
             _ => return Err(Error::Policy),
         };
+        *location = locate("match", index);
         let origin = item
             .origin
             .as_deref()
@@ -167,18 +215,21 @@ pub fn validate(input: &str) -> Result<Settings> {
     }
     // Matching must be unambiguous even when a deadline passes or time is unknown.
     for (index, entry) in c.suppress.iter().enumerate() {
+        *location = locate("rule", index);
         if c.suppress[..index].iter().any(|previous| {
             previous.rule == entry.rule && overlaps(previous.cookie.as_str(), entry.cookie.as_str())
         }) {
             return Err(Error::Policy);
         }
     }
-    for entry in &mut c.suppress {
+    for (index, entry) in c.suppress.iter_mut().enumerate() {
+        *location = locate("reason", index);
         if entry.reason.trim().is_empty() || entry.cookie.as_str().matches('*').count() > 1 {
             return Err(Error::Policy);
         }
         if let Some(day) = &entry.expires {
-            let date = Date::parse(day, format_description!("[year]-[month]-[day]"))
+            *location = (line(day.span().start), "expires");
+            let date = Date::parse(day.get_ref(), format_description!("[year]-[month]-[day]"))
                 .map_err(|_| Error::Policy)?;
             entry.deadline = Some(date.midnight().assume_utc().unix_timestamp());
         }

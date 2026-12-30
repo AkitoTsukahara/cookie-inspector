@@ -20,7 +20,7 @@ class CookieTest : BasePlatformTestCase() {
     fun testPolicy() {
         myFixture.enableInspections(CookieInspection())
         myFixture.configureByText("cookie-inspector.toml", "version = 0")
-        assertTrue(myFixture.doHighlighting().any { it.description?.contains("Invalid cookie-inspector.toml") == true })
+        assertTrue(myFixture.doHighlighting().any { it.description?.contains("cookie-inspector.toml") == true })
     }
 
     fun testStaticHeaderAndPolicy() {
@@ -38,7 +38,7 @@ class CookieTest : BasePlatformTestCase() {
     }
 
     fun testCompletion() {
-        myFixture.configureByText("cookie-inspector.toml", "s<caret>")
+        myFixture.configureByText("cookie-inspector.toml", "[[cookie]]\n[cookie.require]\ns<caret>")
         myFixture.completeBasic()
         assertTrue(myFixture.lookupElementStrings.orEmpty().contains("secure"))
     }
@@ -67,7 +67,7 @@ class CookieTest : BasePlatformTestCase() {
         val cases = contract.getAsJsonArray("cases").map { it.asJsonObject }
         val results = requireNotNull(Bridge.checkFields(cases.map { it["field"].asString }, contract["policy"].asString))
         for ((case, messages) in cases.zip(results)) {
-            val ids = messages.map { it.split(" | ")[1] }
+            val ids = messages.map { it.rule }
             val expected = case["rules"].asJsonArray.map { it.asString }
             assertTrue(ids.containsAll(expected))
             if (expected.isEmpty()) assertTrue(ids.isEmpty())
@@ -122,8 +122,99 @@ class CookieTest : BasePlatformTestCase() {
         assertTrue(runCatching { Bridge.checkFields(List(257) { prefix }, null) }.exceptionOrNull() is InputLimit)
         myFixture.enableInspections(CookieInspection())
         myFixture.configureByText("large.txt", "Set-Cookie: " + field + "x")
-        val match = myFixture.doHighlighting().first { it.description?.contains("input limit exceeded") == true }
+        val match = myFixture.doHighlighting().first { it.description?.contains(message("limit")) == true }
         assertEquals("Set-Cookie", myFixture.file.text.substring(match.startOffset, match.endOffset))
         assertFalse(match.description.orEmpty().contains("fixture-secret"))
+    }
+
+    fun testNearestPolicyAndRefresh() {
+        myFixture.enableInspections(CookieInspection())
+        val source = myFixture.addFileToProject("service/src/response.txt", "Set-Cookie: sid=fixture-secret; SameSite=Lax")
+        myFixture.configureFromExistingVirtualFile(source.virtualFile)
+        fun text() = myFixture.doHighlighting().mapNotNull { it.description }.joinToString()
+        assertTrue(text().contains(message("none")))
+        val root = myFixture.addFileToProject(POLICY, "version=0")
+        assertTrue(text().contains("../../" + POLICY))
+        val local = myFixture.addFileToProject("service/" + POLICY, "version=1")
+        assertFalse(text().contains(message("policy")))
+        com.intellij.openapi.command.WriteCommandAction.runWriteCommandAction(project) {
+            local.viewProvider.document!!.setText("version=0")
+        }
+        com.intellij.psi.PsiDocumentManager.getInstance(project).commitAllDocuments()
+        assertTrue(text().contains(message("policy")))
+        com.intellij.openapi.command.WriteCommandAction.runWriteCommandAction(project) { local.delete(); root.delete() }
+        assertTrue(text().contains(message("none")))
+        val hit = analyze(source).single()
+        val row = ResultRow(source.virtualFile,"service/src/response.txt",hit.range.startOffset,hit.rules,hit.unknown)
+        assertTrue(row.accepts("src","secure-missing",true))
+        assertFalse(row.accepts("other","",false))
+        assertFalse(row.toString().contains("fixture-secret"))
+        com.intellij.openapi.command.WriteCommandAction.runWriteCommandAction(project) {
+            myFixture.editor.document.setText("Set-Cookie: sid=demo; Secure; HttpOnly; SameSite=Lax")
+        }
+        assertFalse(text().contains("secure-missing"))
+    }
+
+    fun testSectionsAndPositions() {
+        assertTrue("owner" in candidates("[[cookie]]\n"))
+        assertFalse("secure" in candidates("[[cookie]]\n"))
+        assertTrue("rule" in candidates("[[suppress]]\n"))
+        assertTrue("session" in candidates("[[cookie]]\npurpose='"))
+        assertTrue("true" in candidates("[cookie.require]\nsecure="))
+        val config = "version=1\n[[suppress]]\nrule='secure-missing'\ncookie='sid'\nreason='fixture-secret'\nexpires='bad'"
+        myFixture.configureByText(POLICY,config)
+        val hit = analyze(myFixture.file).single()
+        assertEquals("expires",hit.range.substring(config))
+        assertFalse(hit.text.contains("fixture-secret"))
+        for (invalid in listOf("typo=42","version=2")) {
+            myFixture.configureByText(POLICY,"version=1\n$invalid")
+            assertEquals(10,analyze(myFixture.file).single().range.startOffset)
+        }
+    }
+
+    fun testLocalesAndUnavailable() {
+        val d = Bridge.checkFields(listOf("sid=fixture-secret; SameSite=None"),null).single()
+            .first { it.rule == "samesite-none-insecure" }
+        for (locale in listOf(java.util.Locale.ENGLISH,java.util.Locale.JAPANESE)) {
+            assertTrue(d.render(locale).contains("samesite-none-insecure | "))
+            assertTrue(d.render(locale).contains("high"))
+            assertFalse(d.render(locale).contains("fixture-secret"))
+        }
+        assertFalse(d.render(java.util.Locale.ENGLISH) == d.render(java.util.Locale.JAPANESE))
+        assertEquals("unsupported",(runCatching { Bridge.resource("none","none","none") }.exceptionOrNull() as Failure).code)
+        assertEquals("timeout",(runCatching { Bridge.exchange("{}".toByteArray(),0) }.exceptionOrNull() as Failure).code)
+        for (bad in listOf("{","{}", """{"schema_version":2,"findings":[]}""", """{"schema_version":1}""")) {
+            assertTrue(runCatching { Report.render(bad) }.isFailure)
+        }
+        for (n in listOf(262144,262145)) {
+            myFixture.configureByText("big.txt","Set-Cookie: sid=demo\n".padEnd(n))
+            assertEquals(n>262144,analyze(myFixture.file).single().rules.contains("size"))
+        }
+    }
+
+    fun testConcurrentFilesAndReport() {
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(6)
+        fun helpers() = ProcessHandle.current().children().use { children ->
+            children.filter { it.info().command().orElse("").contains("cookie-inspector-ide") }.count()
+        }
+        try {
+            val start = System.nanoTime()
+            val pending = (1..12).map {
+                pool.submit<Int> { Bridge.checkFields(List(100) { "sid=fixture-secret; SameSite=None" }, null).size }
+            }
+            var peak = 0L
+            while (pending.any { !it.isDone }) {
+                peak = maxOf(peak,helpers())
+                Thread.sleep(5)
+            }
+            assertTrue(pending.all { it.get() == 100 })
+            assertTrue(peak <= 2)
+            val elapsed = (System.nanoTime()-start)/1000000
+            val json = """{"schema_version":1,"evidence":"static","findings":[""" +
+                List(1000) { """{"rule":"secure-missing","severity":"medium"}""" }.joinToString() + "]}"
+            val time = kotlin.system.measureTimeMillis { assertTrue(Report.render(json).contains("secure-missing")) }
+            println("12 files in ${elapsed}ms, peak $peak helpers, 1000 report rows in ${time}ms")
+        } finally { pool.shutdownNow() }
+        assertEquals(0L, helpers())
     }
 }

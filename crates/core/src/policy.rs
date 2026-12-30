@@ -184,6 +184,14 @@ impl Policy {
             return Ok(result);
         };
         let mut check = |kind: Check, ok: Result<bool, ReasonCode>| {
+            if cookie.metadata.is_deletion == Some(true)
+                && matches!(
+                    kind,
+                    Check::Secure | Check::HttpOnly | Check::SameSite | Check::Lifetime
+                )
+            {
+                return;
+            }
             let verdict = match ok {
                 Ok(true) => {
                     result.passed.push(kind);

@@ -3,6 +3,8 @@
   "cases": [
     {"field":"sid=fixture-secret; Secure; HttpOnly; SameSite=Lax; Path=/", "rules":[], "deletion":false},
     {"field":"sid=fixture-secret; HttpOnly; SameSite=None; Path=/", "rules":["secure-missing","samesite-none","samesite-none-insecure","policy-secure"], "deletion":false},
+    {"field":"sid=; Path=/; Max-Age=0", "rules":[], "deletion":true},
+    {"field":"__Host-id=; Path=/; Max-Age=0", "rules":["prefix-host-violation"], "deletion":true},
     {"field":"__Host-id=fixture-secret; Domain=example.org; Path=/; HttpOnly; SameSite=Lax", "rules":["prefix-host-violation","undeclared-cookie"], "deletion":false},
     {"field":"partition=fixture-secret; Partitioned; SameSite=Lax; HttpOnly", "rules":["partitioned-insecure","undeclared-cookie"], "deletion":false},
     {"field":"sid=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax", "rules":[], "deletion":true}

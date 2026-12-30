@@ -1,7 +1,7 @@
 //! Shared offline inspection and report generation for CLI and JS.
 mod config;
 mod render;
-pub use config::{Settings, validate};
+pub use config::{Settings, validate, validate_located};
 use cookie_inspector_core::*;
 use serde::{Deserialize, Serialize};
 

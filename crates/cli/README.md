@@ -103,3 +103,11 @@ exception has expired. Ambiguous policies return exit code 2 in either order.
 
 Values and full header lines are omitted. Metadata can still include cookie
 names, lengths, domains and effective paths. Review those fields before sharing.
+
+For a confirmed deletion, missing Secure, HttpOnly and SameSite flags do not
+trigger ordinary protection requirements. Scope and prefix checks still apply,
+as do acceptance constraints such as SameSite=None with no Secure. Without
+a reference time, Expires alone cannot confirm a deletion. A diff compares
+explicit Max-Age durations. Absolute expiry does not establish the original
+duration, so its inventory lifetime is unknown. Time-based policy checks
+still use the remaining lifetime when a reference time is supplied.
