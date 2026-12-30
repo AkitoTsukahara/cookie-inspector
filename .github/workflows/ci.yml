@@ -22,7 +22,7 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup target add wasm32-unknown-unknown
-      - run: cargo install wasm-bindgen-cli --version 0.2.131 --locked --debug
+      - run: scripts/install-wasm-bindgen.sh --debug
       - run: scripts/test-wasm.sh
   intellij:
     runs-on: ubuntu-latest
