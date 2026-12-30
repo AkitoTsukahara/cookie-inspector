@@ -5,7 +5,7 @@ Represent a server response, a browser storage decision, or a browser send
 decision separately. The crate performs no I/O and has no external dependencies.
 
 Parse individual Set-Cookie fields and check snapshot compatibility.
-Traffic capture, policy evaluation and full diffs are outside this preview.
+Traffic capture and full diffs are outside this preview.
 
 ## Parse an HTTP response field
 
@@ -76,3 +76,39 @@ assert!(findings.iter().any(|f| f.rule_id == "samesite-none-insecure"));
 
 A prediction about storage is not a browser observation. Unknown results
 include a reason and the information required to resolve it.
+
+## Evaluate an approved policy
+
+Use `Discovery` to identify declared purposes, then `ReportOnly` to compare
+attributes without changing a response. Supply reviewed rules explicitly.
+Name patterns are case-sensitive and support one `*` wildcard. An origin,
+when provided, matches scheme, host and port. Overlapping matches are errors.
+Rules specify their own requirements. A missing purpose is never inferred.
+
+```rust
+use cookie_inspector_core::{parse_set_cookie, ParseContext, Label, Policy, PolicyContext,
+    PolicyMode, PolicyRule, Purpose, Requirements};
+
+let policy = Policy {
+    version: 1,
+    mode: PolicyMode::ReportOnly,
+    rules: vec![PolicyRule {
+        name_pattern: Label::new("session").unwrap(),
+        origin: None,
+        purpose: Purpose::Session,
+        require: Requirements {
+            secure: Some(true),
+            http_only: Some(true),
+            ..Default::default()
+        },
+        exceptions: vec![],
+    }],
+};
+let cookie = parse_set_cookie("session=demo; Secure", &ParseContext::default()).unwrap();
+let result = policy.evaluate_issued(&cookie, &PolicyContext::default()).unwrap();
+assert_eq!(result.findings[0].rule_id, "policy-httponly");
+```
+
+Use a reason identifier for each exception. Time-limited exceptions require
+an explicit evaluation time. Suppressed and expired exceptions are reported
+separately from findings. Treat all identifiers as potentially sensitive.

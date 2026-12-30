@@ -22,6 +22,9 @@ pub struct Requirements {
     pub secure: Option<bool>,
     pub http_only: Option<bool>,
     pub host_only: Option<bool>,
+    pub partitioned: Option<bool>,
+    pub domain: Option<Label>,
+    pub path: Option<Label>,
     pub allowed_same_site: Option<Vec<SameSite>>,
     pub prefix: Option<Label>,
     pub max_lifetime_seconds: Option<u64>,
@@ -33,6 +36,7 @@ pub struct PolicyRule {
     pub origin: Option<Origin>,
     pub purpose: Purpose,
     pub require: Requirements,
+    pub exceptions: Vec<crate::PolicyException>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -46,6 +50,7 @@ pub struct Policy {
 pub enum ReasonCode {
     PurposeUndeclared,
     SchemeUnknown,
+    OriginUnknown,
     TopLevelSiteUnknown,
     PslUnavailable,
     BrowserNotObserved,
@@ -65,6 +70,7 @@ impl ReasonCode {
     pub fn details(self) -> (&'static str, &'static str) {
         match self {
             Self::PurposeUndeclared => ("purpose_undeclared", "declare cookie purpose"),
+            Self::OriginUnknown => ("origin_unknown", "supply scheme, host and port"),
             Self::SchemeUnknown => ("scheme_unknown", "supply the request scheme"),
             Self::TopLevelSiteUnknown => ("top_level_site_unknown", "identify the top-level site"),
             Self::PslUnavailable => ("psl_unavailable", "provide a public suffix list"),
