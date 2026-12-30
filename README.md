@@ -10,9 +10,9 @@ crates.io には未公開です。Rust stable と Git を用意し、利用す�
 
 ```toml
 [dependencies]
-cookie-inspector-core = { git = "https://github.com/AkitoTsukahara/cookie-inspector.git", rev = "63bee496480f5a818f1a96de4912938e59cac783" }
+cookie-inspector-core = { git = "https://github.com/AkitoTsukahara/cookie-inspector.git", rev = "4a962811a6a3e1ae3f701e5a2a404d79ec5ded3d" }
 # JSON・テキスト出力を使う場合
-cookie-inspector-report = { git = "https://github.com/AkitoTsukahara/cookie-inspector.git", rev = "63bee496480f5a818f1a96de4912938e59cac783" }
+cookie-inspector-report = { git = "https://github.com/AkitoTsukahara/cookie-inspector.git", rev = "4a962811a6a3e1ae3f701e5a2a404d79ec5ded3d" }
 ```
 
 ## Set-Cookie を解析する
@@ -60,6 +60,10 @@ assert_eq!(report["blockers"][0], "policy_changed");
 ```
 
 未観測の Cookie は削除済みとみなしません。違反の解消には同じルールで再評価した合格結果が必要です。[レポートとポリシー下書きの使い方](crates/report/README.md) も参照してください。
+
+## サーバーで発行を観測する
+
+[観測アダプター](crates/observe/README.md) を Rust のミドルウェアから呼び出すと、最終応答の Set-Cookie を行ごとに記録できます。JavaScript による書き込みやブラウザの保存・送信はサーバー側では確認できません。Chromium の CDP イベント変換は試作段階で、実ブラウザでは未検証です。
 
 ## データの取り扱い
 
