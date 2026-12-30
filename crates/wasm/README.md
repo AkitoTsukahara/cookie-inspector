@@ -23,3 +23,7 @@ before calling `inspect`. The binding neither reads cookies nor captures traffic
 Callers own input strings and should avoid logging them. No npm package is required.
 
 Run `scripts/test-wasm.sh` to compare the generated Node binding with the CLI.
+
+Use `compare(before, after)` with two trusted CLI snapshot JSON strings.
+It returns the same JSON comparison as `cookie-inspector diff --format json`.
+A snapshot contains metadata and must be handled as potentially sensitive.

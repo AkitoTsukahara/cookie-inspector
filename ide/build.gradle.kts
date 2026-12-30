@@ -45,3 +45,4 @@ tasks.processResources {
     from(helper) { into("native/$platform") }
 }
 tasks.buildPlugin { archiveClassifier.set(platform) }
+tasks.processTestResources { from("../fixtures/contract.json") }

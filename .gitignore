@@ -4,3 +4,8 @@
 /ide/.intellijPlatform/
 /ide/build/
 /ide/.idea/
+/fuzz/target/
+/fuzz/artifacts/
+/fuzz/corpus/
+/fuzz/coverage/
+/scripts/node_modules/
