@@ -1,6 +1,65 @@
 # 開発ロードマップ
 
+## 第三段階　入力から観測・差分・CIまでの一貫性
+
+[親 Issue #61](https://github.com/AkitoTsukahara/cookie-inspector/issues/61) で進捗を管理する。[実装レビューの再確認](../research/10-phase-three-review.md) に対応済みの指摘と判断を残した。
+
+### 進め方
+
+1. まず #62、#64、#65、#66 で入力と判定の境界を固定する。#63 は #62 の識別規則を引き継ぐ。#80 の依存監査は並行して進められる。
+2. 観測入力 #67 と判定の共通項目 #68 を設計し、ルール台帳 #69、出力契約 #71 を経て公開 API #72 の範囲を決める。既存の利用者が移行できることを確認する。
+3. #73、#74 で比較の根拠を整えてから #76 で CI の失敗条件を選べるようにする。#75 では複数応答の検査を CLI と Wasm に届ける。
+4. #81 で外部利用例を一巡し、配布先別に判断する。P1 は完了が必要な16件。P2 の4件は実装または持ち越す理由と再開条件を記録する。公開には別途判断が必要。
+
+### 完了の判定
+
+- 合成入力で許可・違反・判定不能の対照例を揃える。未検査や未観測を合格・解消と扱わない。
+- コアは I/O と時計を持たない。値・ハッシュ・認証情報・生ヘッダーの非出力を異常系でも確認する。
+- Rust の公開例、CLI、Wasm、IDE の対応経路で結果を照合する。破壊的変更は版と移行方法を明記する。
+
+### A　入力と判定の正しさ
+
+| Issue | 優先度 | 作業 | 先行 | FB |
+|---|---|---|---|---|
+| [#62](https://github.com/AkitoTsukahara/cookie-inspector/issues/62) | P1 | Cookie名とPathの検証を分け、コロンを含む名前を安全に診断する | なし | B1・C2 |
+| [#63](https://github.com/AkitoTsukahara/cookie-inspector/issues/63) | P1 | 不正な行を分離し、正常な行の診断と元の行番号を保つ | #62 | B1・C7・D4 |
+| [#64](https://github.com/AkitoTsukahara/cookie-inspector/issues/64) | P1 | セッションCookieと寿命不明を区別し、max_lifetimeの意味を定める | なし | B2 |
+| [#65](https://github.com/AkitoTsukahara/cookie-inspector/issues/65) | P1 | Expiresだけの削除判定で基準時刻の出所と不足を明示する | なし | B3・A1 |
+| [#66](https://github.com/AkitoTsukahara/cookie-inspector/issues/66) | P1 | 静的入力の属性と発行・保存・送信の観測を表示上も区別する | なし | B4 |
+
+### B　Rust API と診断の共通化
+
+| Issue | 優先度 | 作業 | 先行 | FB |
+|---|---|---|---|---|
+| [#67](https://github.com/AkitoTsukahara/cookie-inspector/issues/67) | P1 | 観測アダプターから属性を失わず診断できるRust APIを設計する | #62、#64、#65、#66 | B5・C6 |
+| [#68](https://github.com/AkitoTsukahara/cookie-inspector/issues/68) | P1 | 一般診断、ポリシー、時系列、比較の判定と重大度を整理する | #66 | B6・C3・D1 |
+| [#69](https://github.com/AkitoTsukahara/cookie-inspector/issues/69) | P1 | ルール台帳に根拠・適用条件・削除時の扱いを集約する | #68 | C1・A1・D2・D3 |
+| [#70](https://github.com/AkitoTsukahara/cookie-inspector/issues/70) | P2 | 抑制と例外の競合、未知のルール、適用されない設定を可視化する | #69 | C1・C6・D9 |
+| [#71](https://github.com/AkitoTsukahara/cookie-inspector/issues/71) | P1 | 表示用コードを明示し、診断と比較の出力処理を整理する | #68、#69 | C8・C12 |
+| [#72](https://github.com/AkitoTsukahara/cookie-inspector/issues/72) | P1 | Rust公開面を絞り、重複型と既存利用者の移行方針を決める | #67、#68、#71 | B7・C2・C6 |
+
+### C　差分・ライフサイクル・CI
+
+| Issue | 優先度 | 作業 | 先行 | FB |
+|---|---|---|---|---|
+| [#73](https://github.com/AkitoTsukahara/cookie-inspector/issues/73) | P1 | Prefix・Domain・寿命・サイズの修正を差分で確認できるようにする | #69 | C3 |
+| [#74](https://github.com/AkitoTsukahara/cookie-inspector/issues/74) | P1 | 属性脱落・永続化・スコープ拡大の退行を誤結合せず示す | #64、#67、#68 | C11・A2 |
+| [#75](https://github.com/AkitoTsukahara/cookie-inspector/issues/75) | P1 | ライフサイクルの入力形式を定め、CLIとWasmから検証できるようにする | #67、#68、#71 | B6・D6 |
+| [#76](https://github.com/AkitoTsukahara/cookie-inspector/issues/76) | P1 | 差分の退行とポリシー違反でCIを失敗させる明示オプションを追加する | #73、#74 | B8・D9 |
+| [#77](https://github.com/AkitoTsukahara/cookie-inspector/issues/77) | P2 | 空のDomainとローカルHTTPの扱いを仕様とブラウザ観測で照合する | #62、#66 | C4・C5 |
+
+### D　運用と公開前の検証
+
+| Issue | 優先度 | 作業 | 先行 | FB |
+|---|---|---|---|---|
+| [#78](https://github.com/AkitoTsukahara/cookie-inspector/issues/78) | P2 | CLIの入力・設定エラーの場所と復旧方法を案内する | #63 | C7・D5 |
+| [#79](https://github.com/AkitoTsukahara/cookie-inspector/issues/79) | P2 | IDEの読み取り中にヘルパーを待たず、古い検査結果を破棄する | #71 | C10 |
+| [#80](https://github.com/AkitoTsukahara/cookie-inspector/issues/80) | P1 | 依存監査、Rust対応版、PSLの帰属と更新手順を継続検証する | なし | C9・D8 |
+| [#81](https://github.com/AkitoTsukahara/cookie-inspector/issues/81) | P1 | 外部利用例で第三段階の変更を通し検証し、公開可否を再判定する | #63、#72、#75、#76、#80 | B5〜B8・C9 |
+
 ## 第二段階　診断の信頼性と公開前の導入体験
+
+2026-12-31 JST に子 Issue 25件を完了し、親 Issue をクローズした。配布先別の保留事項は[検証記録](../research/09-ide-distribution.md)に記載した。
 
 [親 Issue #30](https://github.com/AkitoTsukahara/cookie-inspector/issues/30) と [レビュー・実機検証記録](../research/06-phase-two-review.md) を参照する。初めて利用する人が、検査できた範囲を把握し、自分で指摘を再現して修正の効果を確認できることを目標にする。
 
