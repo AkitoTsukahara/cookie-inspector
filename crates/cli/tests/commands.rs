@@ -153,3 +153,42 @@ fn fetch_reads_redirect_response_without_following() {
     assert_eq!(report["cookies"].as_array().unwrap().len(), 2);
     assert_eq!(report["evidence"], "issued");
 }
+
+#[test]
+fn conflicting_suppressions_are_never_order_dependent() {
+    let dir = std::env::temp_dir().join(format!("cookie-policy-{}", std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    let file = dir.join("policy.toml");
+    let path = file.to_str().unwrap();
+    let entry = |cookie: &str, year| {
+        format!(
+            "[[suppress]]\nrule='secure-missing'\ncookie='{cookie}'\nreason='test'\nexpires='{year}-01-01'\n"
+        )
+    };
+    for (left, right) in [("sid", "sid"), ("s*", "sid"), ("s*", "*id")] {
+        let (a, b) = (entry(left, 2000), entry(right, 2100));
+        for (first, second) in [(&a, &b), (&b, &a)] {
+            fs::write(path, format!("version=1\n{first}{second}")).unwrap();
+            run(&["validate", path], "", 2);
+            for now in [None, Some("0"), Some("946684800"), Some("1700000000")] {
+                let mut args = vec![
+                    "inspect",
+                    "--policy",
+                    path,
+                    "--url",
+                    URL,
+                    "--format",
+                    "json",
+                    "--fail-on",
+                    "medium",
+                    concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/response.txt"),
+                ];
+                if let Some(t) = now {
+                    args.extend(["--now", t]);
+                }
+                assert!(run(&args, "", 2).is_empty());
+            }
+        }
+    }
+    fs::remove_dir_all(dir).unwrap();
+}

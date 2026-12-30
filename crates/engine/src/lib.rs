@@ -111,13 +111,12 @@ impl Batch {
 
     pub fn load(s: &str) -> Result<Self> {
         let batch: Self = serde_json::from_str(s).map_err(|_| Error::Snapshot)?;
+        let host = batch.origin.as_ref().map(|origin| origin.host.as_str());
         if batch.schema_version != SCHEMA_VERSION
-            || batch.cookies.iter().any(|c| {
-                c.metadata.attributes.is_none()
-                    || c.key
-                        .as_ref()
-                        .is_some_and(|k| Some(&k.name) != c.metadata.name.as_ref())
-            })
+            || batch
+                .cookies
+                .iter()
+                .any(|c| !c.consistent_with_response(host, batch.now))
         {
             return Err(Error::Snapshot);
         }
@@ -136,7 +135,7 @@ impl Batch {
         } else {
             EvidenceKind::Static
         };
-        for c in &self.cookies {
+        for (index, c) in self.cookies.iter().enumerate() {
             let result = settings
                 .map(|s| {
                     s.policy.evaluate_issued(
@@ -190,16 +189,26 @@ impl Batch {
                 key: c.key.clone(),
             };
             inv.record(&o, purpose, &checks);
-            findings.extend(items);
+            findings.extend(items.into_iter().map(|item| (index, item)));
         }
-        findings.extend(diagnose_response_scopes(&self.cookies));
+        findings.extend(indexed_response_scopes(&self.cookies));
         let mut rows = Vec::new();
-        for mut f in findings {
+        for (index, mut f) in findings {
             f.evidence = evidence.clone();
             let suppression =
                 settings.and_then(|s| s.suppress.iter().find(|entry| entry.matches(&f)));
             rows.push(Row {
+                field_index: index + 1,
                 finding: f,
+                exception_status: suppression.map(|e| {
+                    if e.active(self.now) {
+                        "active"
+                    } else if self.now.is_none() {
+                        "time_unknown"
+                    } else {
+                        "expired"
+                    }
+                }),
                 suppressed: suppression.is_some_and(|e| e.active(self.now)),
                 inactive_exception: suppression.is_some_and(|e| !e.active(self.now)),
             });
@@ -214,6 +223,9 @@ impl Batch {
 }
 
 pub struct Row {
+    /// One-based position in the batch, including fields without findings.
+    pub field_index: usize,
+    pub exception_status: Option<&'static str>,
     pub finding: Finding,
     pub suppressed: bool,
     pub inactive_exception: bool,

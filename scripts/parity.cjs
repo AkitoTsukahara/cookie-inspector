@@ -43,6 +43,20 @@ try {
     writeFileSync(join(dir,String(index)), data);
     return data;
   });
+  const inconsistent = JSON.parse(execFileSync('target/debug/cookie-inspector',
+    ['inspect','--url',url,'--format','snapshot'], {input:'sid=fixture-secret; Path=/',encoding:'utf8'}));
+  inconsistent.cookies[0].key.path = '/elsewhere';
+  const broken = JSON.stringify(inconsistent);
+  const badPath = join(dir,'broken');
+  writeFileSync(badPath,broken);
+  assert.throws(() => compare(snapshots[0],broken), /invalid or unsupported snapshot/);
+  assert.throws(() => compare(broken,snapshots[0]), /invalid or unsupported snapshot/);
+  for (const args of [['inspect','--saved',badPath],['diff',join(dir,'0'),badPath]]) {
+    const result = require('node:child_process').spawnSync('target/debug/cookie-inspector',args,{encoding:'utf8'});
+    assert.equal(result.status,2);
+    assert.equal(result.stdout,'');
+    assert.equal(result.stderr.trim(),'cookie-inspector: invalid or unsupported snapshot');
+  }
   const diff = JSON.parse(compare(snapshots[0],snapshots[1]));
   const native = execFileSync('target/debug/cookie-inspector',
     ['diff',join(dir,'0'),join(dir,'1'),'--format','json'], {encoding:'utf8'});

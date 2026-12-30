@@ -35,7 +35,8 @@ impl Analysis {
                     Verdict::NotApplicable => ("not_applicable", None),
                     Verdict::Unknown(reason) => ("unknown", Some(reason.details())),
                 };
-                json!({"rule":f.rule_id,"name":f.name.as_ref().map(Label::as_str),
+                json!({"field_index":r.field_index,"exception_status":r.exception_status,
+                "rule":f.rule_id,"name":f.name.as_ref().map(Label::as_str),
                 "source":if f.source==FindingSource::General{"general"}else{"policy"},
                 "severity":format!("{:?}",f.severity).to_ascii_lowercase(),"verdict":verdict,
                 "claim":if f.claim==Claim::Predicted{"predicted"}else{"observed"},

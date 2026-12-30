@@ -22,6 +22,71 @@ pub struct ParsedCookie {
     pub expires_unix_seconds: Option<i64>,
 }
 
+impl ParsedCookie {
+    /// Check a response snapshot without inventing a request path or partition key.
+    /// Schema 1 batches never supply a partition identity to the parser.
+    pub fn consistent_with_response(&self, host: Option<&str>, now: Option<i64>) -> bool {
+        let Some(attrs) = &self.metadata.attributes else {
+            return false;
+        };
+        let mut domain_label = host.and_then(domain);
+        let mut host_only = true;
+        let mut explicit_path = None;
+        let (mut age, mut expires) = (None, None);
+        let mut partitioned = false;
+        for attr in attrs {
+            match attr {
+                Attribute::Domain(d) => {
+                    if d.as_ref()
+                        .is_some_and(|v| domain(v.as_str()).as_ref() != Some(v))
+                    {
+                        return false;
+                    }
+                    host_only = false;
+                    domain_label = d.clone();
+                }
+                Attribute::Path(p) => {
+                    if p.as_ref().is_some_and(|v| !v.as_str().starts_with('/')) {
+                        return false;
+                    }
+                    explicit_path = p.as_ref();
+                }
+                Attribute::Partitioned => partitioned = true,
+                Attribute::MaxAgeSeconds(Some(n)) => age = Some(*n),
+                Attribute::ExpiresUnixSeconds(Some(t)) => expires = Some(*t),
+                _ => {}
+            }
+        }
+        if self.max_age_seconds != age
+            || self.expires_unix_seconds != expires
+            || self.metadata.is_deletion != deletion(age, expires, now)
+        {
+            return false;
+        }
+        let Some(key) = &self.key else {
+            return partitioned
+                || self.metadata.name.is_none()
+                || domain_label.is_none()
+                || explicit_path.is_none();
+        };
+        !partitioned
+            && key.partition == Partition::Unpartitioned
+            && Some(&key.name) == self.metadata.name.as_ref()
+            && Some(&key.domain) == domain_label.as_ref()
+            && key.host_only == host_only
+            && key.path.as_str().starts_with('/')
+            && explicit_path.is_none_or(|path| path == &key.path)
+    }
+}
+
+fn deletion(age: Option<i64>, expires: Option<i64>, now: Option<i64>) -> Option<bool> {
+    match (age, expires) {
+        (Some(n), _) => Some(n <= 0),
+        (_, Some(t)) => now.map(|now| t <= now),
+        _ => Some(false),
+    }
+}
+
 fn trim(s: &str) -> &str {
     s.trim_matches([' ', '\t'])
 }
@@ -145,11 +210,7 @@ pub fn parse_set_cookie(input: &str, ctx: &ParseContext<'_>) -> Result<ParsedCoo
         }
         attributes.push(attr);
     }
-    let is_deletion = match (age, expires) {
-        (Some(n), _) => Some(n <= 0),
-        (_, Some(t)) => ctx.now_unix_seconds.map(|now| t <= now),
-        _ => Some(false),
-    };
+    let is_deletion = deletion(age, expires, ctx.now_unix_seconds);
     let key = match (name.clone(), effective_domain, path, partition) {
         (Some(name), Some(domain), Some(path), Some(partition)) => Some(CookieKey {
             name,
