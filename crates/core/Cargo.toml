@@ -1,0 +1,14 @@
+[package]
+name = "cookie-inspector-core"
+description = "Value-free HTTP cookie metadata, observation evidence, and diagnostic types"
+repository = "https://github.com/AkitoTsukahara/cookie-inspector"
+readme = "README.md"
+keywords = ["cookies", "http", "privacy"]
+categories = ["web-programming", "data-structures"]
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

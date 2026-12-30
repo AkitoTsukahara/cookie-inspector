@@ -1,0 +1,64 @@
+#![doc = include_str!("../README.md")]
+mod cookie;
+mod diagnosis;
+mod history;
+mod observation;
+
+pub use cookie::*;
+pub use diagnosis::*;
+pub use history::*;
+pub use observation::*;
+
+/// Version of persisted metadata, independent of the crate and policy versions.
+pub const SCHEMA_VERSION: u32 = 1;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CoreError {
+    InvalidMetadata,
+    InvalidPolicy,
+    UnsupportedSchema { version: u32 },
+    InvalidInput { offset: usize },
+}
+
+impl std::fmt::Display for CoreError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::InvalidMetadata => f.write_str("invalid metadata"),
+            Self::InvalidPolicy => f.write_str("invalid policy"),
+            Self::UnsupportedSchema { version } => {
+                write!(f, "unsupported schema version {version}")
+            }
+            Self::InvalidInput { offset } => write!(f, "invalid input at byte {offset}"),
+        }
+    }
+}
+
+impl std::error::Error for CoreError {}
+
+/// A single normalized metadata field. Never pass raw URLs, headers, or values.
+/// Debug output hides identifiers even when they contain sensitive names.
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Label(String);
+
+impl Label {
+    pub fn new(text: &str) -> Result<Self, CoreError> {
+        if text.is_empty()
+            || text.contains(['=', ';', '?', '#', '@', ':'])
+            || text.contains(char::is_control)
+            || text.contains(char::is_whitespace)
+        {
+            return Err(CoreError::InvalidMetadata);
+        }
+        Ok(Self(text.to_owned()))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl std::fmt::Debug for Label {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("[redacted]")
+    }
+}
