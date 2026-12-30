@@ -2,7 +2,7 @@
 
 - 版: 0.2（MVP 方針決定。Issue #3 の成果物）
 - 更新日: 2026-12-30
-- 根拠: [`docs/research/01-competitor-comparison.md`](docs/research/01-competitor-comparison.md)、[`docs/research/02-cookie-spec-and-browser-behavior.md`](docs/research/02-cookie-spec-and-browser-behavior.md)、[`THREAT_MODEL.md`](THREAT_MODEL.md)、ロードマップ [#1](https://github.com/AkitoTsukahara/cookie-inspector/issues/1)
+- 根拠: [`docs/research/01-competitor-comparison.md`](../research/01-competitor-comparison.md)、[`docs/research/02-cookie-spec-and-browser-behavior.md`](../research/02-cookie-spec-and-browser-behavior.md)、[`THREAT_MODEL.md`](THREAT_MODEL.md)、ロードマップ [#1](https://github.com/AkitoTsukahara/cookie-inspector/issues/1)
 
 > 11 章で MVP の範囲、12 章で設計判断を定める。後続機能を含む全体設計を示す。型の詳細とルール ID は #5・#7 でテストとともに固定する。
 
@@ -339,7 +339,7 @@ IDE プラグインは `static` レベルしか生成しない。受理・送信
 
 | ID | 採用方針 | 理由・後続作業 |
 |---|---|---|
-| D1 | 自作部分は MIT を採用予定。一般公開は保留 | 利用経路を問わず同一条件で配布する。#5 で実装前に著作権表示と LICENSE を整備。第三者コード・データは個別に帰属を確認 |
+| D1 | 自作部分は MIT。パッケージ公開は保留 | 利用経路を問わず同一条件で配布する。[LICENSE](../../LICENSE) を参照。第三者コード・データは個別に帰属を確認 |
 | D2 | MVP に PSL を同梱しない | 更新・帰属管理を導入するまで public suffix 診断は対象外。PSL が必要な判定は `psl_unavailable` |
 | D3 | rfc6265bis-22 に固定 | 判定を再現できるよう版と節を記録し、改版時は fixture の差分を確認 |
 | D4 | Partitioned と HTTP 系 Prefix の拡張診断は既定で有効、low | 基準仕様と区別し、未検証の実装挙動は断定しない |
@@ -364,4 +364,4 @@ IDE プラグインは `static` レベルしか生成しない。受理・送信
 | Cookie値 | 読む・JSON に出力 | — | **持たない** |
 | IDE | ✕ | ✕ | ◯（`static` レベル） |
 
-出典は [`docs/research/01-competitor-comparison.md`](docs/research/01-competitor-comparison.md)。
+出典は [`docs/research/01-competitor-comparison.md`](../research/01-competitor-comparison.md)。

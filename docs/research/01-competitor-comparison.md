@@ -2,7 +2,7 @@
 
 - 調査日: 2026-12-30（JST）
 - 対応Issue: [#3 競合OSSの機能・設計を比較し、製品仕様を定義する](https://github.com/AkitoTsukahara/cookie-inspector/issues/3)（親: [#1](https://github.com/AkitoTsukahara/cookie-inspector/issues/1)）
-- 関連成果物: [`SPEC.md`](../../SPEC.md)（本調査から落とした製品仕様・MVP）
+- 関連成果物: [`SPEC.md`](../development/SPEC.md)（本調査から落とした製品仕様・MVP）
 
 ## 要点（3行）
 
