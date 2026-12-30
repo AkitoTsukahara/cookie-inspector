@@ -80,10 +80,12 @@ fn thresholds_and_redacted_errors() {
     run(
         &[
             "inspect",
+            // URL validation can exit before a parent writes to the stdin pipe.
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/response.txt"),
             "--url",
             "https://app.example.org/?token=fixture-secret",
         ],
-        FIELDS,
+        "",
         2,
     );
     run(&["inspect", "--format", "draft"], FIELDS, 0);
