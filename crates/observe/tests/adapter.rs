@@ -106,3 +106,119 @@ fn cdp_observations_are_explicit_and_value_free() {
     ));
     assert!(!format!("{blocked:?}{sent:?}").contains("secret"));
 }
+
+#[test]
+fn scoped_browser_evidence_requires_every_identity_component() {
+    let browser = Source {
+        name: Label::new("Chromium").unwrap(),
+        version: Label::new("fixture").unwrap(),
+    };
+    let ctx = Context::default();
+    let key = CookieKey {
+        name: Label::new("sid").unwrap(),
+        domain: Label::new("app.example.org").unwrap(),
+        host_only: true,
+        path: Label::new("/").unwrap(),
+        partition: Partition::Unpartitioned,
+    };
+    let raw = json!({"name":"sid","value":"fixture-secret","domain":"app.example.org","path":"/"});
+    let response = json!({"method":"Network.responseReceivedExtraInfo","params":{"requestId":"fixture-secret","blockedCookies":[{"cookie":raw,"blockedReasons":["InvalidPrefix"]}]}});
+    let request = json!({"method":"Network.requestWillBeSentExtraInfo","params":{"requestId":"fixture-secret","associatedCookies":[{"cookie":raw,"blockedReasons":["SameSiteLax"]}]}});
+    let bind = |event: &serde_json::Value, candidate| {
+        observe_cdp_scoped(event, &browser, &ctx, "fixture-secret", &[candidate], 1)
+            .unwrap()
+            .remove(0)
+    };
+    assert!(
+        observe_cdp_scoped(&request, &browser, &ctx, "other", &[Some(key.clone())], 1).is_err()
+    );
+    let mut other = key.clone();
+    other.path = Label::new("/other").unwrap();
+    assert!(bind(&request, Some(other)).key.is_none());
+    let mut shared = key.clone();
+    shared.host_only = false;
+    assert!(bind(&request, Some(shared)).key.is_none());
+    let mut partitioned = request.clone();
+    let c = &mut partitioned["params"]["associatedCookies"][0]["cookie"];
+    c["partitionKey"] = json!({"topLevelSite":"https://top.test","hasCrossSiteAncestor":true});
+    assert!(bind(&partitioned, Some(key.clone())).key.is_none());
+    let mut part = key.clone();
+    part.partition = cdp_partition("https://top.test", true).unwrap();
+    assert_eq!(
+        bind(&partitioned, Some(part.clone())).key,
+        Some(part.clone())
+    );
+    partitioned["params"]["associatedCookies"][0]["cookie"]["partitionKeyOpaque"] = json!(true);
+    assert!(bind(&partitioned, Some(part)).key.is_none());
+    let missing = bind(&request, None);
+    let rows = [
+        bind(&response, Some(key.clone())),
+        bind(&request, Some(key.clone())),
+        missing,
+    ];
+    let events = rows
+        .into_iter()
+        .map(|observation| LifecycleEvent {
+            stage: LifecycleStage::Login,
+            observation,
+        })
+        .collect::<Vec<_>>();
+    let report = cookie_inspector_report::lifecycle_json(
+        &events,
+        &key,
+        Some(Purpose::Session),
+        Coverage::Partial,
+    );
+    assert_eq!(report["records"][0]["kind"], "storage_blocked");
+    assert_eq!(report["records"][1]["kind"], "send_excluded");
+    assert_eq!(report["unresolved"][0]["index"], 2);
+    assert_eq!(report["unresolved"][0]["outcome"], "excluded");
+    assert_eq!(report["unresolved"][0]["reasons"][0], "SameSite");
+    assert!(!report.to_string().contains("fixture-secret"));
+}
+
+#[test]
+fn bounded_inputs_do_not_echo_headers_or_values() {
+    let browser = Source {
+        name: Label::new("Chromium").unwrap(),
+        version: Label::new("test").unwrap(),
+    };
+    let ctx = Context::default();
+    let header = "sid=fixture-secret";
+    let field = format!(
+        "{header}{}",
+        "é".repeat((MAX_FIELD_BYTES - header.len()) / 2)
+    );
+    for (count, extra, valid) in [
+        (1, "", true),
+        (1, "x", false),
+        (64, "", true),
+        (65, "", false),
+    ] {
+        let mut response =
+            http::Response::builder().header("Authorization", "Bearer fixture-secret");
+        for _ in 0..count {
+            response = response.header(
+                SET_COOKIE,
+                http::HeaderValue::from_bytes(format!("{field}{extra}").as_bytes()).unwrap(),
+            );
+        }
+        let rows = observe_response(&response.body(()).unwrap(), &ctx, None, None);
+        assert_eq!(rows.iter().all(Result::is_ok), valid);
+        assert!(!format!("{rows:?}").contains("fixture-secret"));
+    }
+    for count in [MAX_FIELDS, MAX_FIELDS + 1] {
+        let mut response = http::Response::builder();
+        for _ in 0..count {
+            response = response.header(SET_COOKIE, header);
+        }
+        let rows = observe_response(&response.body(()).unwrap(), &ctx, None, None);
+        assert_eq!(rows.iter().all(Result::is_ok), count == MAX_FIELDS);
+    }
+    let mut event = br#"{"method":"Network.responseReceivedExtraInfo","params":{"headers":{"Authorization":"Bearer fixture-secret"},"blockedCookies":[]}}"#.to_vec();
+    event.resize(MAX_INPUT_BYTES, b' ');
+    assert!(observe_cdp_json(&event, &browser, &ctx).unwrap().is_empty());
+    event.push(b' ');
+    let error = observe_cdp_json(&event, &browser, &ctx).unwrap_err();
+    assert!(!format!("{error:?}").contains("fixture-secret"));
+}

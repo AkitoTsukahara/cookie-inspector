@@ -27,3 +27,18 @@ Run `scripts/test-wasm.sh` to compare the generated Node binding with the CLI.
 Use `compare(before, after)` with two trusted CLI snapshot JSON strings.
 It returns the same JSON comparison as `cookie-inspector diff --format json`.
 A snapshot contains metadata and must be handled as potentially sensitive.
+
+Use `inspectWithOptions(fields, url?, policyToml?, now?, evidence?)` to set
+an exact Unix time in seconds (a JavaScript safe integer) and choose
+`static` or `issued`. For example, the following evaluates an example
+against a URL without asserting that a server sent it.
+
+```js
+const { inspectWithOptions } = require('./target/js/cookie_inspector_wasm.js');
+const report = inspectWithOptions('sid=demo', 'https://example.org/', undefined, 0, 'static');
+```
+
+Omitting both options preserves `inspect` behavior. The time stays unknown
+and a URL implies issued evidence. Input, policy and each snapshot allow
+1 MiB each. Field input allows 256 nonblank lines and 16 KiB per line in UTF-8.
+The binding checks sizes after conversion. Limit untrusted data before calling it.

@@ -111,4 +111,19 @@ class CookieTest : BasePlatformTestCase() {
         assertTrue(text, "high" in text && "general" in text && "Report-only" in text)
         assertTrue(text, "suppressed" in text && "inactive exception" in text && "fixture-secret" !in text)
     }
+
+    fun testByteAndCountLimits() {
+        val prefix = "sid=fixture-secret"
+        val field = prefix + "é".repeat((16_384 - prefix.length) / 2)
+        assertEquals(16_384, field.toByteArray().size)
+        val result = requireNotNull(Bridge.checkFields(listOf(field), null))
+        assertFalse(result.toString().contains("fixture-secret"))
+        assertTrue(runCatching { Bridge.checkFields(listOf(field + "x"), null) }.exceptionOrNull() is InputLimit)
+        assertTrue(runCatching { Bridge.checkFields(List(257) { prefix }, null) }.exceptionOrNull() is InputLimit)
+        myFixture.enableInspections(CookieInspection())
+        myFixture.configureByText("large.txt", "Set-Cookie: " + field + "x")
+        val match = myFixture.doHighlighting().first { it.description?.contains("input limit exceeded") == true }
+        assertEquals("Set-Cookie", myFixture.file.text.substring(match.startOffset, match.endOffset))
+        assertFalse(match.description.orEmpty().contains("fixture-secret"))
+    }
 }

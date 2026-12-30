@@ -19,7 +19,14 @@ The header name is optional. Do not supply raw HTTP dumps or request headers.
 An empty input or invalid line stops the inspection. By default input is an
 example (`static`). Pass `--url` to declare the response URL (`issued`)
 without making a connection. Use `--now` with Unix seconds to evaluate
-absolute dates and expiring exceptions reproducibly.
+absolute dates and expiring exceptions reproducibly. Set `--evidence static`
+with `--url` to evaluate an example in a known origin, or `--evidence issued`
+for a recorded response. Neither proves storage or delivery. Fetch requires
+issued evidence. Saved inputs keep their recorded evidence.
+
+Each input, policy and snapshot is limited to 1 MiB. Allow up to 256 nonblank
+fields and 16,384 UTF-8 bytes per line excluding LF or CRLF. File size includes
+line endings. Exceeding a limit returns exit code 2.
 
 Only `inspect --fetch https://example.org/` initiates a GET. Fetch uses no
 ambient proxy, credentials, cookie jar or automatic redirects. URLs must use
@@ -88,7 +95,10 @@ exception has expired. Ambiguous policies return exit code 2 in either order.
   Only use trusted snapshots. Do not edit derived fields by hand.
 - `diff --format json` returns before/after scope and policy, blockers and changes.
 - `sarif` emits SARIF 2.1.0 results with rule IDs, messages and levels.
-  Response fields have no source-file locations.
+  File input includes one-based physical lines and the basename only (ASCII
+  letters, digits, dots, hyphens and underscores, otherwise `input.txt`).
+  Avoid sensitive filenames. Standard input, fetched responses and saved
+  snapshots omit locations. Active exceptions use external suppressions.
 - `draft` produces a review-only TOML template.
 
 Values and full header lines are omitted. Metadata can still include cookie

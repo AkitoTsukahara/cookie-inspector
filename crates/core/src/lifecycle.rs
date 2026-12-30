@@ -132,10 +132,10 @@ pub fn inspect_lifecycle(
     let mut records = Vec::new();
     let mut last_sequence = None;
     let mut last_stage = Login;
-    for e in events
-        .iter()
-        .filter(|e| matches!(e.observation.evidence, EvidenceKind::Issued))
-    {
+    for e in events.iter().filter(|e| {
+        matches!(e.observation.evidence, EvidenceKind::Issued)
+            && e.observation.cookie.name.as_ref() == Some(&target.name)
+    }) {
         let current = e.observation.sequence;
         if current.is_none()
             || current <= last_sequence

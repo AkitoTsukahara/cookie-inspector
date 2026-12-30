@@ -18,6 +18,9 @@ npm ci --prefix scripts --ignore-scripts
 scripts/node_modules/.bin/playwright-core install chromium --only-shell
 node scripts/browser-check.cjs
 node scripts/scope-browser.cjs
+scripts/node_modules/.bin/playwright-core install firefox webkit
+node scripts/browser-matrix.cjs
+cargo run --locked -p cookie-inspector-observe --example lifecycle
 ```
 
 ブラウザの既存バイナリーは `CHROMIUM_BIN` で選べる。専用の空コンテキストでループバックにのみアクセスする。個人用プロファイル、プロキシの通信記録、実サービスの認証情報を使わない。

@@ -224,3 +224,73 @@ pub fn policy_draft(inv: &Inventory) -> String {
     }
     out
 }
+
+/// Render one expected key's flow. Keep unbound browser evidence separate,
+/// including rejected fields with no parsed name. Indices refer to input order.
+pub fn lifecycle_json(
+    events: &[cookie_inspector_core::LifecycleEvent],
+    target: &cookie_inspector_core::CookieKey,
+    purpose: Option<Purpose>,
+    coverage: cookie_inspector_core::Coverage,
+) -> Value {
+    use cookie_inspector_core::{
+        EvidenceKind, FlowKind::*, SendOutcome, StorageOutcome, inspect_lifecycle,
+    };
+    let records: Vec<_> = inspect_lifecycle(events, target, purpose, coverage)
+        .into_iter()
+        .map(|r| {
+            let kind = match r.kind {
+                Issued => "issued",
+                Reissued => "reissued",
+                RepeatedInStage => "repeated_in_stage",
+                Weakened(_) => "weakened",
+                DeletionIssued => "deletion_issued",
+                DeletionWithoutIssue => "deletion_without_issue",
+                PossibleDeletionScopeMismatch => "possible_deletion_scope_mismatch",
+                LoginIssueUnobserved => "login_issue_unobserved",
+                LogoutDeletionUnobserved => "logout_deletion_unobserved",
+                StorageBlocked(_) => "storage_blocked",
+                SendExcluded(_) => "send_excluded",
+                Unknown(_) => "unknown",
+            };
+            let mut item = json!({"index":r.index,"kind":kind});
+            match r.kind {
+                Unknown(reason) => item["reason"] = json!(reason.details().0),
+                Weakened(fields) => item["attributes"] = json!(fields),
+                StorageBlocked(reasons) | SendExcluded(reasons) => {
+                    item["reasons"] =
+                        json!(reasons.iter().map(|v| format!("{v:?}")).collect::<Vec<_>>());
+                }
+                _ => {}
+            }
+            item
+        })
+        .collect();
+    let unresolved: Vec<_> = events
+        .iter()
+        .enumerate()
+        .filter_map(|(index, event)| {
+            let obs = &event.observation;
+            if obs.key.is_some() {
+                return None;
+            }
+            let (evidence, outcome, reasons) = match &obs.evidence {
+                EvidenceKind::Stored { outcome, .. } => match outcome {
+                    StorageOutcome::Accepted => ("stored", "accepted", &[][..]),
+                    StorageOutcome::Blocked(r) => ("stored", "blocked", r.as_slice()),
+                },
+                EvidenceKind::Sent { outcome, .. } => match outcome {
+                    SendOutcome::Included => ("sent", "included", &[][..]),
+                    SendOutcome::Excluded(r) => ("sent", "excluded", r.as_slice()),
+                },
+                _ => return None,
+            };
+            let codes: Vec<_> = reasons.iter().map(|v| format!("{v:?}")).collect();
+            Some(
+                json!({"index":index,"evidence":evidence,"reason":"key_incomplete",
+                "outcome":outcome,"reasons":codes}),
+            )
+        })
+        .collect();
+    json!({"schema_version":SCHEMA_VERSION,"records":records,"unresolved":unresolved})
+}

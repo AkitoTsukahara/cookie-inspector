@@ -7,6 +7,8 @@ import java.nio.file.Files
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 
+internal class InputLimit : IllegalArgumentException("Input limit exceeded")
+
 internal object Bridge {
     // Never look up executables in the project or on PATH.
     private val executable by lazy {
@@ -28,7 +30,7 @@ internal object Bridge {
 
     internal fun exchange(input: ByteArray, timeoutMs: Long = 5000,
                           cancel: () -> Unit = { ProgressManager.checkCanceled() }): String {
-        require(input.size <= 1_048_576)
+        if (input.size > 1_048_576) throw InputLimit()
         cancel()
         val process = ProcessBuilder(executable.absolutePath)
             .directory(executable.parentFile).redirectError(ProcessBuilder.Redirect.DISCARD).start()
@@ -53,8 +55,10 @@ internal object Bridge {
     }
 
     fun checkFields(fields: List<String>, policy: String?): List<List<String>>? {
+        if (fields.size > 256 || fields.any { it.toByteArray().size > 16_384 }) throw InputLimit()
         val request = Gson().toJson(mapOf("fields" to fields, "policy" to policy))
         val result = JsonParser.parseString(exchange(request.toByteArray())).asJsonObject
+        if (result.get("error")?.asString == "input_limit") throw InputLimit()
         if (result.has("error")) return null
         return result.getAsJsonArray("rows").map { row ->
             row.asJsonArray.map { it.asString.replace("Unknown(", "UNKNOWN(") }

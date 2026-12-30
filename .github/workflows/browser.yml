@@ -1,0 +1,25 @@
+name: Browser observations
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 0 * * 3'
+permissions:
+  contents: read
+jobs:
+  matrix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --prefix scripts --ignore-scripts
+      - run: scripts/node_modules/.bin/playwright-core install --with-deps ${{ matrix.engine }}
+      - run: node scripts/browser-matrix.cjs ${{ matrix.engine }}

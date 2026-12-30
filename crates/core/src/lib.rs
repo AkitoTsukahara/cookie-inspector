@@ -91,3 +91,8 @@ impl TryFrom<String> for Label {
         Label::new(&s)
     }
 }
+
+/// UTF-8 byte and count budgets shared by input adapters.
+pub const MAX_FIELD_BYTES: usize = 16 * 1024;
+pub const MAX_FIELDS: usize = 256;
+pub const MAX_INPUT_BYTES: usize = 1024 * 1024;

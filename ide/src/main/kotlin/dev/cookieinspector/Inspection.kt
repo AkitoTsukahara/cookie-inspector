@@ -37,7 +37,7 @@ private fun extractLiterals(file: PsiFile): List<Pair<TextRange, String>> {
         if (content.any { it in "{}$\\" } || unencodedPercent.containsMatchIn(content)) return@mapNotNull null
         // IDEA exports highlighted_element verbatim. Only highlight the header name.
         TextRange(start, start + "Set-Cookie".length) to content
-    }.toList()
+    }.take(257).toList()
 }
 
 class CookieInspection : LocalInspectionTool() {
@@ -49,7 +49,7 @@ class CookieInspection : LocalInspectionTool() {
                 val literals = if (isPolicy) emptyList() else extractLiterals(file)
                 if (!isPolicy && literals.isEmpty()) return
                 fun unknown(message: String) = holder.registerProblem(file, message,
-                    ProblemHighlightType.WEAK_WARNING, TextRange(0, 1))
+                    ProblemHighlightType.WEAK_WARNING, literals.firstOrNull()?.first ?: TextRange(0, 1))
                 val policy = if (isPolicy) file else file.containingDirectory?.findFile(POLICY)
                 if ((policy?.textLength ?: 0) > LIMIT) return unknown("UNKNOWN | Policy too large")
                 try {
@@ -65,6 +65,7 @@ class CookieInspection : LocalInspectionTool() {
                     }
                 } catch (e: ProcessCanceledException) { throw e }
                 catch (e: CancellationException) { throw e }
+                catch (_: InputLimit) { unknown("UNKNOWN | Cookie Inspector input limit exceeded") }
                 catch (_: Exception) { unknown("UNKNOWN | Cookie Inspector engine unavailable") }
             }
         }

@@ -24,11 +24,21 @@ pub fn observe_response<B>(
         partition_key: None,
         now_unix_seconds: now,
     };
+    let mut total = 0;
+    for (index, field) in response.headers().get_all(SET_COOKIE).iter().enumerate() {
+        total += field.as_bytes().len();
+        if index >= MAX_FIELDS || total > MAX_INPUT_BYTES {
+            return vec![Err(CoreError::InvalidMetadata)];
+        }
+    }
     response
         .headers()
         .get_all(SET_COOKIE)
         .iter()
         .map(|h| {
+            if h.as_bytes().len() > MAX_FIELD_BYTES {
+                return Err(CoreError::InvalidMetadata);
+            }
             let line = std::str::from_utf8(h.as_bytes()).map_err(|_| CoreError::InvalidMetadata)?;
             let parsed = parse_set_cookie(line, &parse)?;
             Ok(Observation {
@@ -72,11 +82,15 @@ pub fn observe_cdp(
     let entries = event["params"][field]
         .as_array()
         .ok_or(CoreError::InvalidMetadata)?;
+    if entries.len() > MAX_FIELDS {
+        return Err(CoreError::InvalidMetadata);
+    }
     entries
         .iter()
         .map(|entry| {
             let reasons = entry["blockedReasons"]
                 .as_array()
+                .filter(|items| items.len() <= 64)
                 .ok_or(CoreError::InvalidMetadata)?
                 .iter()
                 .map(|v| v.as_str().map(reason).ok_or(CoreError::InvalidMetadata))
@@ -101,6 +115,17 @@ pub fn observe_cdp(
                 }
             };
             // A rejected field may have no parsed cookie. Never copy cookieLine.
+            if entry["cookieLine"]
+                .as_str()
+                .is_some_and(|line| line.len() > MAX_FIELD_BYTES)
+                || ["name", "domain", "path", "value"].iter().any(|key| {
+                    entry["cookie"][key]
+                        .as_str()
+                        .is_some_and(|v| v.len() > MAX_FIELD_BYTES)
+                })
+            {
+                return Err(CoreError::InvalidMetadata);
+            }
             let name = entry["cookie"]["name"]
                 .as_str()
                 .filter(|s| !s.is_empty())
@@ -126,4 +151,99 @@ pub fn observe_cdp(
             })
         })
         .collect()
+}
+
+/// Encode a confirmed schemeful site and ancestor bit without retaining a URL.
+/// Opaque or incomplete partitions must stay unresolved.
+pub fn cdp_partition(site: &str, cross_site_ancestor: bool) -> Result<Partition, CoreError> {
+    let (scheme, host) = site.split_once("://").ok_or(CoreError::InvalidMetadata)?;
+    if !matches!(scheme, "http" | "https")
+        || host.is_empty()
+        || host.len() > 253
+        || !host.split('.').all(|part| {
+            !part.is_empty() && part.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        })
+    {
+        return Err(CoreError::InvalidMetadata);
+    }
+    Ok(Partition::Key(Label::new(&format!(
+        "{scheme}|{}|{cross_site_ancestor}",
+        host.to_ascii_lowercase()
+    ))?))
+}
+
+fn agrees(cookie: &Value, key: &CookieKey) -> bool {
+    let Some(domain) = cookie["domain"].as_str() else {
+        return false;
+    };
+    if cookie["name"].as_str() != Some(key.name.as_str())
+        || cookie["path"].as_str() != Some(key.path.as_str())
+        || !key.path.as_str().starts_with('/')
+        || domain.starts_with('.') == key.host_only
+        || !domain
+            .strip_prefix('.')
+            .unwrap_or(domain)
+            .eq_ignore_ascii_case(key.domain.as_str())
+        || cookie
+            .get("partitionKeyOpaque")
+            .is_some_and(|v| v.as_bool() != Some(false))
+    {
+        return false;
+    }
+    match cookie.get("partitionKey") {
+        None => key.partition == Partition::Unpartitioned,
+        Some(p) => match (
+            p["topLevelSite"].as_str(),
+            p["hasCrossSiteAncestor"].as_bool(),
+        ) {
+            (Some(site), Some(cross)) => cdp_partition(site, cross).as_ref() == Ok(&key.partition),
+            _ => false,
+        },
+    }
+}
+
+/// Bind only when the collector independently confirms the request and each
+/// entry's full key in wire order. A missing key is not an unpartitioned key.
+/// Never retain the request ID or copy a rejected cookieLine.
+pub fn observe_cdp_scoped(
+    event: &Value,
+    browser: &Source,
+    context: &Context,
+    request_id: &str,
+    keys: &[Option<CookieKey>],
+    sequence: u64,
+) -> Result<Vec<Observation>, CoreError> {
+    if request_id.is_empty() || event["params"]["requestId"].as_str() != Some(request_id) {
+        return Err(CoreError::InvalidMetadata);
+    }
+    let mut rows = observe_cdp(event, browser, context)?;
+    if rows.len() != keys.len() {
+        return Err(CoreError::InvalidMetadata);
+    }
+    let field = match event["method"].as_str() {
+        Some("Network.responseReceivedExtraInfo") => "blockedCookies",
+        Some("Network.requestWillBeSentExtraInfo") => "associatedCookies",
+        _ => return Err(CoreError::InvalidMetadata),
+    };
+    for (index, (row, key)) in rows.iter_mut().zip(keys).enumerate() {
+        row.sequence = Some(sequence);
+        row.key = key
+            .as_ref()
+            .filter(|k| agrees(&event["params"][field][index]["cookie"], k))
+            .cloned();
+    }
+    Ok(rows)
+}
+
+/// Bound a serialized event before parsing. Keep raw event lifetimes local.
+pub fn observe_cdp_json(
+    input: &[u8],
+    browser: &Source,
+    context: &Context,
+) -> Result<Vec<Observation>, CoreError> {
+    if input.len() > MAX_INPUT_BYTES {
+        return Err(CoreError::InvalidMetadata);
+    }
+    let event = serde_json::from_slice(input).map_err(|_| CoreError::InvalidMetadata)?;
+    observe_cdp(&event, browser, context)
 }

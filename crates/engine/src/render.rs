@@ -80,18 +80,49 @@ impl Analysis {
         }
         output
     }
+
     pub fn sarif(&self) -> Value {
+        self.render_sarif(None)
+    }
+
+    /// Keep only a URI-safe basename. Never embed full paths or source snippets.
+    pub fn sarif_for_file(&self, path: &str, lines: &[usize]) -> Value {
+        let name = path
+            .rsplit(['/', '\\'])
+            .next()
+            .filter(|s| !matches!(*s, "" | "." | ".."))
+            .filter(|s| {
+                s.bytes()
+                    .all(|v| v.is_ascii_alphanumeric() || b"-_.".contains(&v))
+            })
+            .unwrap_or("input.txt");
+        self.render_sarif(Some((name, lines)))
+    }
+
+    fn render_sarif(&self, source: Option<(&str, &[usize])>) -> Value {
+        let mut ids = std::collections::BTreeSet::new();
         let results:Vec<_>=self.rows.iter().map(|r|{
             let f=&r.finding;
+            ids.insert(f.rule_id);
             let level=match (f.verdict,f.severity){
                 (Verdict::Violation,Severity::High|Severity::Critical)=>"error",
                 (Verdict::Violation,_)=>"warning",_=>"note",
             };
-            json!({"ruleId":f.rule_id,"level":if r.suppressed{"none"}else{level},
+            let mut result=json!({"ruleId":f.rule_id,"level":level,
                 "message":{"text":format!("{}: {:?}. {}",f.rule_id,f.verdict,f.fix.unwrap_or(""))},
-                "properties":{"basis":f.basis,"reportOnly":f.source!=FindingSource::General,"suppressed":r.suppressed}})
+                "properties":{"basis":f.basis,"fieldIndex":r.field_index,"reportOnly":f.source!=FindingSource::General,"suppressed":r.suppressed}});
+            if r.suppressed {
+                result["suppressions"]=json!([{"kind":"external","status":"accepted"}]);
+            }
+            if let Some((uri,lines))=source
+                && let Some(&line)=lines.get(r.field_index.saturating_sub(1))
+                && line>0 {
+                result["locations"]=json!([{"physicalLocation":{"artifactLocation":{"uri":uri},"region":{"startLine":line}}}]);
+            }
+            result
         }).collect();
-        json!({"version":"2.1.0","runs":[{"tool":{"driver":{"name":"cookie-inspector"}},"results":results,
+        let rules: Vec<_> = ids.into_iter().map(|id| json!({"id":id})).collect();
+        json!({"$schema":"https://json.schemastore.org/sarif-2.1.0.json","version":"2.1.0","runs":[{"tool":{"driver":{"name":"cookie-inspector","version":env!("CARGO_PKG_VERSION"),"rules":rules}},"results":results,
             "properties":{"unknownCount":self.unknown_count(),"evidence":if self.issued{"issued"}else{"static"}}}]})
     }
 }
