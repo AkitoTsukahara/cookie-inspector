@@ -4,7 +4,7 @@ Build from the repository root with Rust stable and Node.js for the examples.
 
 ```sh
 rustup target add wasm32-unknown-unknown
-cargo install wasm-bindgen-cli --locked --version 0.2.131
+scripts/install-wasm-bindgen.sh
 cargo build --locked -p cookie-inspector-wasm --target wasm32-unknown-unknown
 wasm-bindgen --target nodejs --out-dir target/js target/wasm32-unknown-unknown/debug/cookie_inspector_wasm.wasm
 ```
