@@ -112,3 +112,24 @@ assert_eq!(result.findings[0].rule_id, "policy-httponly");
 Use a reason identifier for each exception. Time-limited exceptions require
 an explicit evaluation time. Suppressed and expired exceptions are reported
 separately from findings. Treat all identifiers as potentially sensitive.
+
+## Trace a login flow
+
+Call `inspect_lifecycle` separately for each expected `CookieKey` in one
+login, refresh and logout flow. Supply ordered `LifecycleEvent` records.
+Use `Coverage::Complete` only when every response at both boundaries was
+captured. Otherwise missing events are inconclusive.
+
+```rust
+use cookie_inspector_core::{parse_set_cookie, ParseContext, inspect_lifecycle,
+    Coverage, FlowKind, Purpose, ReasonCode};
+
+let context = ParseContext { host: Some("example.org"), ..Default::default() };
+let expected = parse_set_cookie("sid=demo; Path=/", &context).unwrap().key.unwrap();
+let report = inspect_lifecycle(&[], &expected, Some(Purpose::Session), Coverage::Partial);
+assert_eq!(report[0].kind, FlowKind::Unknown(ReasonCode::IncompleteFlow));
+```
+
+The report uses event positions, with no user identifiers. Repeated issuance
+within a stage is a review signal. A deletion instruction cannot demonstrate
+browser removal or server-side session invalidation.

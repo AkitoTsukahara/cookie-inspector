@@ -1,0 +1,148 @@
+mod common;
+use FlowKind::*;
+use LifecycleStage::*;
+use common::*;
+use cookie_inspector_core::*;
+
+fn event(stage: LifecycleStage, seq: u64, line: &str) -> LifecycleEvent {
+    LifecycleEvent {
+        stage,
+        observation: issued(line, seq),
+    }
+}
+fn flow() -> Vec<LifecycleEvent> {
+    vec![
+        event(
+            Login,
+            1,
+            "session=private-id; Secure; HttpOnly; SameSite=Strict; Max-Age=60",
+        ),
+        event(
+            Refresh,
+            2,
+            "session=other; Secure; HttpOnly; SameSite=Strict; Max-Age=60",
+        ),
+        event(Logout, 3, "session=; Max-Age=0"),
+    ]
+}
+fn inspect(events: &[LifecycleEvent]) -> Vec<FlowKind> {
+    let key = events[0].observation.key.as_ref().unwrap();
+    inspect_lifecycle(events, key, Some(Purpose::Session), Coverage::Complete)
+        .into_iter()
+        .map(|v| v.kind)
+        .collect()
+}
+
+#[test]
+fn matching_scope_tracks_only_issued_events() {
+    let result = inspect(&flow());
+    assert_eq!(result, [Issued, Reissued, DeletionIssued]);
+    assert!(!format!("{result:?}").contains("private-id"));
+}
+
+#[test]
+fn scope_mismatch_does_not_imply_deletion() {
+    for suffix in [
+        "Path=/x",
+        "Domain=app.example.org",
+        "Domain=example.org",
+        "Partitioned",
+    ] {
+        let mut events = flow();
+        events[2] = event(Logout, 3, &format!("session=; Max-Age=0; {suffix}"));
+        assert_eq!(
+            inspect(&events),
+            [
+                Issued,
+                Reissued,
+                PossibleDeletionScopeMismatch,
+                LogoutDeletionUnobserved
+            ]
+        );
+    }
+    let mut events = flow();
+    events[0] = event(Login, 1, "session=x; Partitioned");
+    events[2] = event(Logout, 3, "session=; Partitioned; Max-Age=0");
+    events[2].observation.key.as_mut().unwrap().partition = Partition::Key(label("top-b"));
+    assert!(inspect(&events).contains(&PossibleDeletionScopeMismatch));
+}
+
+#[test]
+fn repeated_issuance_and_attribute_regressions() {
+    let mut events = flow();
+    events[1] = event(Login, 2, "session=x; SameSite=Lax; Max-Age=61");
+    assert_eq!(
+        inspect(&events),
+        [
+            Issued,
+            Reissued,
+            RepeatedInStage,
+            Weakened(vec!["secure", "http_only", "same_site", "lifetime"]),
+            DeletionIssued
+        ]
+    );
+}
+
+#[test]
+fn unknown_order_key_or_coverage_is_not_failure() {
+    let mut events = flow();
+    for seq in [None, Some(1), Some(0)] {
+        events[1].observation.sequence = seq;
+        assert_eq!(inspect(&events), [Unknown(ReasonCode::SequenceUnknown)]);
+    }
+    let mut events = flow();
+    events[2].observation.key = None;
+    assert_eq!(
+        inspect(&events),
+        [
+            Issued,
+            Reissued,
+            Unknown(ReasonCode::KeyIncomplete),
+            Unknown(ReasonCode::IncompleteFlow)
+        ]
+    );
+    let partial = inspect_lifecycle(
+        &events[..1],
+        events[0].observation.key.as_ref().unwrap(),
+        Some(Purpose::Session),
+        Coverage::Partial,
+    );
+    assert_eq!(
+        partial.last().unwrap().kind,
+        Unknown(ReasonCode::IncompleteFlow)
+    );
+}
+
+#[test]
+fn browser_events_cannot_substitute_for_issuance() {
+    let mut events = flow();
+    let browser = Source {
+        name: label("fixture"),
+        version: label("1"),
+    };
+    events[1].observation.evidence = EvidenceKind::Stored {
+        browser: browser.clone(),
+        outcome: StorageOutcome::Blocked(vec![BrowserReason::InvalidPrefix]),
+    };
+    events[2].observation.evidence = EvidenceKind::Sent {
+        browser,
+        outcome: SendOutcome::Excluded(vec![BrowserReason::SameSite]),
+    };
+    assert_eq!(
+        inspect(&events),
+        [
+            Issued,
+            StorageBlocked(vec![BrowserReason::InvalidPrefix]),
+            SendExcluded(vec![BrowserReason::SameSite]),
+            LogoutDeletionUnobserved
+        ]
+    );
+}
+
+#[test]
+fn deletion_of_another_known_scope_is_not_a_mismatch() {
+    let mut events = flow();
+    events[1] = event(Refresh, 2, "session=x; Path=/other");
+    events[2] = event(Logout, 3, "session=; Path=/other; Max-Age=0");
+    assert_eq!(inspect(&events), [Issued, LogoutDeletionUnobserved]);
+}
