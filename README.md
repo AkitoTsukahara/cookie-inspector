@@ -2,7 +2,7 @@
 
 Cookie Inspector は、HTTP Cookie の属性と観測結果を扱う Rust ライブラリです。サーバーが発行した Cookie と、ブラウザが実際に保存・送信した Cookie を区別して記録できます。Cookie の値をモデルに渡す必要はありません。
 
-**開発プレビュー** — 現在利用できるのは `cookie-inspector-core` の Set-Cookie 解析、属性診断、用途別ポリシー評価、ライフサイクル検証、観測モデル、比較前の整合性チェックです。設定ファイルの読み込み、ブラウザからの収集、CLI はまだ提供していません。
+**開発プレビュー** — 現在利用できるのは `cookie-inspector-core` の Set-Cookie 解析、属性診断、用途別ポリシー評価、ライフサイクル検証、インベントリと退行差分です。`cookie-inspector-report` で JSON・テキストの出力とポリシー下書きの生成ができます。設定ファイルの読み込み、ブラウザからの収集、CLI はまだ提供していません。
 
 ## Rust から使う
 
@@ -10,7 +10,9 @@ crates.io には未公開です。Rust stable と Git を用意し、利用す�
 
 ```toml
 [dependencies]
-cookie-inspector-core = { git = "https://github.com/AkitoTsukahara/cookie-inspector.git", rev = "917df2adcbeae86dc3d79a676d6ffd0967ed77a5" }
+cookie-inspector-core = { git = "https://github.com/AkitoTsukahara/cookie-inspector.git", rev = "63bee496480f5a818f1a96de4912938e59cac783" }
+# JSON・テキスト出力を使う場合
+cookie-inspector-report = { git = "https://github.com/AkitoTsukahara/cookie-inspector.git", rev = "63bee496480f5a818f1a96de4912938e59cac783" }
 ```
 
 ## Set-Cookie を解析する
@@ -41,6 +43,23 @@ Rust の `Policy` に Cookie 名、Origin、用途、必要な属性を指定し
 ## ログインからログアウトまで追跡する
 
 `inspect_lifecycle` に対象の Cookie キーと時系列の観測を渡すと、更新時の属性の弱体化や削除時のスコープ不一致を確認できます。観測が途中なら `Coverage::Partial` を指定します。削除指示だけではサーバー側のセッション無効化は確認できません。
+
+## 観測結果を比較する
+
+`Inventory::record` で各観測とルールの判定を登録します。観測範囲を表す名前とポリシー版は、同じ条件の実行で揃えてください。
+
+```rust
+use cookie_inspector_core::{Inventory, Label};
+use cookie_inspector_report::comparison_json;
+
+let scope = Label::new("checkout-issued").unwrap();
+let before = Inventory::new(scope.clone(), Some(1));
+let after = Inventory::new(scope, Some(2));
+let report = comparison_json(&before.compare(&after));
+assert_eq!(report["blockers"][0], "policy_changed");
+```
+
+未観測の Cookie は削除済みとみなしません。違反の解消には同じルールで再評価した合格結果が必要です。[レポートとポリシー下書きの使い方](crates/report/README.md) も参照してください。
 
 ## データの取り扱い
 

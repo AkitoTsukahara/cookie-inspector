@@ -29,6 +29,7 @@ pub enum Change {
     Unobserved,
     Weakened,
     Strengthened,
+    AttributeChanged,
     NewViolation,
     ContinuingViolation,
     ResolvedViolation,

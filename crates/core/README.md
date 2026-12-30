@@ -5,7 +5,7 @@ Represent a server response, a browser storage decision, or a browser send
 decision separately. The crate performs no I/O and has no external dependencies.
 
 Parse individual Set-Cookie fields and check snapshot compatibility.
-Traffic capture and full diffs are outside this preview.
+Collect observations separately and compare inventories in memory.
 
 ## Parse an HTTP response field
 
@@ -133,3 +133,22 @@ assert_eq!(report[0].kind, FlowKind::Unknown(ReasonCode::IncompleteFlow));
 The report uses event positions, with no user identifiers. Repeated issuance
 within a stage is a review signal. A deletion instruction cannot demonstrate
 browser removal or server-side session invalidation.
+
+## Compare inventories
+
+Create an `Inventory` per collection scope and policy version. Use `record`
+for each observation with its declared purpose and explicit rule results.
+An absent finding is not an explicit `Verdict::Ok`. For a violation to be
+marked resolved, every matching observation must pass that check.
+
+```rust
+use cookie_inspector_core::{Inventory, Label, ReasonCode};
+
+let scope = Label::new("checkout-issued").unwrap();
+let before = Inventory::new(scope.clone(), Some(1));
+let after = Inventory::new(scope, Some(2));
+assert_eq!(before.compare(&after).blockers, [ReasonCode::PolicyChanged]);
+```
+
+Use a different scope ID when the collection conditions change. Missing
+keys are counted separately. Unobserved cookies may still exist.

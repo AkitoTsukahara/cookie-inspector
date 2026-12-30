@@ -71,3 +71,6 @@ impl std::fmt::Debug for Label {
         f.write_str("[redacted]")
     }
 }
+
+mod inventory;
+pub use inventory::*;
