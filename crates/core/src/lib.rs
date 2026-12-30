@@ -9,6 +9,8 @@ mod diagnosis;
 mod rules;
 pub use rules::*;
 mod history;
+mod lifecycle;
+pub use lifecycle::*;
 mod observation;
 
 pub use cookie::*;

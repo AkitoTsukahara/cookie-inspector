@@ -60,6 +60,7 @@ pub enum ReasonCode {
     ObservationScopeChanged,
     KeyIncomplete,
     SequenceUnknown,
+    IncompleteFlow,
     PolicyChanged,
     TimeUnknown,
     AttributesUnknown,
@@ -87,6 +88,10 @@ impl ReasonCode {
                 ("observation_scope_changed", "repeat with the same scope")
             }
             Self::KeyIncomplete => ("key_incomplete", "resolve the complete cookie key"),
+            Self::IncompleteFlow => (
+                "incomplete_flow",
+                "capture the entire login through logout flow",
+            ),
             Self::SequenceUnknown => ("sequence_unknown", "supply ordered observations"),
             Self::PolicyChanged => ("policy_changed", "evaluate with the same policy"),
             Self::TimeUnknown => ("time_unknown", "supply the observation time"),
