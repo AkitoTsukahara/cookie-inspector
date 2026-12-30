@@ -15,6 +15,7 @@ cargo run --locked -p cookie-inspector-cli -- inspect fixtures/response.txt --ur
 | 目的 | 手順 |
 |---|---|
 | TOML ポリシーの検証、CI の終了コード、JSON・SARIF、保存と差分 | [CLI ガイド](crates/cli/README.md) |
+| IntelliJ IDEA で静的な指摘と記録済みのレポートを見る | [IDE プラグイン](ide/README.md) |
 | Node.js から解析する | [Wasm / JavaScript ガイド](crates/wasm/README.md) |
 | Rust サーバーの最終応答を観測する | [観測アダプター](crates/observe/README.md) |
 
