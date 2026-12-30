@@ -21,7 +21,25 @@ internal object Report {
                 root.has("findings") -> {
                     appendLine("Evidence: " + root.field("evidence"))
                     for (item in root.getAsJsonArray("findings")) with(item.asJsonObject) {
+                        val index = field("field_index").toIntOrNull()?.takeIf { it > 0 }
+                        val target = index?.let { "#$it" } ?: "Field unknown"
+                        val name = field("name").takeIf { it.none { c -> c in "=;:" } } ?: "—"
+                        val source = when (field("source")) {
+                            "policy" -> "policy (Report-only)"
+                            "general" -> "general"
+                            else -> "source unknown"
+                        }
+                        val status = when {
+                            field("suppressed") == "true" -> "suppressed"
+                            field("exception_status") == "expired" -> "inactive exception (expired)"
+                            field("exception_status") == "time_unknown" -> "inactive exception (time unknown)"
+                            field("inactive_exception") == "true" -> "inactive exception"
+                            field("suppressed") == "false" -> "not suppressed"
+                            else -> "suppression unknown"
+                        }
+                        appendLine("$target $name | $source | ${field("severity")} | $status")
                         appendLine(listOf("rule", "verdict", "claim", "reason", "basis", "fix").joinToString(" | ") { field(it) })
+                        appendLine()
                     }
                 }
                 root.has("changes") -> {
@@ -57,6 +75,8 @@ class ViewReport : AnAction() {
             init { title = "Cookie Inspector"; init() }
             override fun createCenterPanel() = JBScrollPane(JBTextArea(summary).apply {
                 isEditable = false
+                lineWrap = true
+                wrapStyleWord = true
                 caretPosition = 0
             }).apply { preferredSize = Dimension(760, 420) }
         }.show()
