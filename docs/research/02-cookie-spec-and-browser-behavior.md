@@ -2,7 +2,7 @@
 
 - 調査日: 2026-12-30（JST）
 - 対応Issue: [#2 Cookie仕様・脅威モデル・観測範囲を整理する](https://github.com/AkitoTsukahara/cookie-inspector/issues/2)（親: [#1](https://github.com/AkitoTsukahara/cookie-inspector/issues/1)）
-- 関連成果物: [`THREAT_MODEL.md`](../../THREAT_MODEL.md)（脅威モデル・証拠レベル・UNKNOWN・仕様とブラウザ差の扱い）
+- 関連成果物: [`THREAT_MODEL.md`](../development/THREAT_MODEL.md)（脅威モデル・証拠レベル・UNKNOWN・仕様とブラウザ差の扱い）
 
 ## 要点（3行）
 

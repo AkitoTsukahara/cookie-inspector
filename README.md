@@ -1,20 +1,44 @@
-# cookie-inspector
+# Cookie Inspector
 
-Set-Cookie の属性を診断し、用途別の要件や前回の観測結果と照合する開発者向けツールです。現在は**仕様策定段階**です。ライブラリと CLI はまだ利用できません。
+Cookie Inspector は、HTTP Cookie の属性と観測結果を扱う Rust ライブラリです。サーバーが発行した Cookie と、ブラウザが実際に保存・送信した Cookie を区別して記録できます。Cookie の値をモデルに渡す必要はありません。
 
-## 最初のリリースで目指すこと
+**開発プレビュー** — 現在利用できるのは `cookie-inspector-core` のデータ型と比較前の整合性チェックです。Set-Cookie の解析、ポリシーの自動評価、ブラウザからの収集、CLI はまだ提供していません。
 
-Rust コアと CLI で、手元の Set-Cookie 行または明示的に取得した HTTP 応答を解析します。用途別ポリシーは Report-only で評価し、属性の弱体化や未観測の Cookie をテキストと JSON で報告します。Cookie 値は解析直後に破棄します。
+## Rust から使う
 
-たとえば HTTPS 応答で Secure の欠落を確認できても、用途が未宣言なら HttpOnly の必要性は `unknown` です。ブラウザでの保存・送信も、対応する観測がなければ判断しません。
+crates.io には未公開です。Rust stable と Git を用意し、利用するプロジェクトの `Cargo.toml` に Git 依存として追加してください。公開前の API は変更されることがあります。
 
-## 設計資料
+```toml
+[dependencies]
+cookie-inspector-core = { git = "https://github.com/AkitoTsukahara/cookie-inspector.git", rev = "0382e57669f3f1fbc5320b43e2ea8d4ccd1a0fd7" }
+```
 
-| 内容 | 文書 |
-|---|---|
-| 診断ルール、設定例、MVP の範囲と採用理由 | [製品仕様](SPEC.md) |
-| 脅威、観測で言えること、UNKNOWN の扱い | [脅威モデル](THREAT_MODEL.md) |
-| [#3](https://github.com/AkitoTsukahara/cookie-inspector/issues/3) の調査結果 | [競合ツールの比較](docs/research/01-competitor-comparison.md) |
-| [#2](https://github.com/AkitoTsukahara/cookie-inspector/issues/2) の調査結果 | [Cookie 仕様とブラウザ差](docs/research/02-cookie-spec-and-browser-behavior.md) |
+## Cookie の属性を表す
 
-[ロードマップ #1](https://github.com/AkitoTsukahara/cookie-inspector/issues/1) の次の段階は [#5 Rust ワークスペースとコアモデルの整備](https://github.com/AkitoTsukahara/cookie-inspector/issues/5) です。
+たとえば、HTTPS の応答で `Secure` と `HttpOnly` が付いた Cookie を確認したとします。確認できた属性だけを記録し、値の長さや削除指示の有無が不明な場合は `None` にできます。
+
+```rust
+use cookie_inspector_core::{Attribute, CookieMetadata, EvidenceKind, Label};
+
+let cookie = CookieMetadata {
+    name: Some(Label::new("session").unwrap()),
+    value_length_octets: None,
+    nameless_prefix_spoof: None,
+    attributes: Some(vec![Attribute::Secure, Attribute::HttpOnly]),
+    is_deletion: None,
+};
+let evidence = EvidenceKind::Issued;
+
+assert_eq!(cookie.name.as_ref().unwrap().as_str(), "session");
+assert!(matches!(evidence, EvidenceKind::Issued));
+```
+
+`Issued` は応答に Set-Cookie が含まれていたことを表します。ブラウザが保存したか、後続のリクエストで送信したかを判断するには、それぞれの観測結果が必要です。
+
+## データの取り扱い
+
+- `attributes: None` は属性を観測できなかった場合、`Some(vec![])` は属性が一つもなかった場合に使います。
+- `Label` には正規化済みの項目だけを渡してください。生のヘッダー、認証情報、個人情報を自動で除去する機能はありません。
+- Cookie の属性だけで、認証フロー全体の安全性は判断できません。
+
+[コアライブラリの使い方と比較例](crates/core/README.md) · [MIT License](LICENSE)

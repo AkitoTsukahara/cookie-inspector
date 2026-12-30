@@ -2,7 +2,7 @@
 
 - 版: 0.2（Issue #2 の成果物）
 - 更新日: 2026-12-30
-- 根拠: [`docs/research/02-cookie-spec-and-browser-behavior.md`](docs/research/02-cookie-spec-and-browser-behavior.md)（以下「調査 02」）、[`docs/research/01-competitor-comparison.md`](docs/research/01-competitor-comparison.md)（以下「調査 01」）
+- 根拠: [`docs/research/02-cookie-spec-and-browser-behavior.md`](../research/02-cookie-spec-and-browser-behavior.md)（以下「調査 02」）、[`docs/research/01-competitor-comparison.md`](../research/01-competitor-comparison.md)（以下「調査 01」）
 - 関連: [`SPEC.md`](SPEC.md)
 
 > 仕様の節番号は rfc6265bis-22 のものです。仕様に書かれていることと、そこからの推論（本書の設計判断）は分けて書いています。採用方針と残る検証項目を 10 章に示します。
@@ -257,8 +257,8 @@ Cookie が越える境界で、**Cookie 自体は境界を守らない**もの�
 
 ## 11. 参照
 
-- 仕様・OWASP・ブラウザ実装資料・研究の一覧は [`docs/research/02-cookie-spec-and-browser-behavior.md`](docs/research/02-cookie-spec-and-browser-behavior.md) の 13 章。
-- 競合ツールの観測方法・値の扱いは [`docs/research/01-competitor-comparison.md`](docs/research/01-competitor-comparison.md)。
+- 仕様・OWASP・ブラウザ実装資料・研究の一覧は [`docs/research/02-cookie-spec-and-browser-behavior.md`](../research/02-cookie-spec-and-browser-behavior.md) の 13 章。
+- 競合ツールの観測方法・値の扱いは [`docs/research/01-competitor-comparison.md`](../research/01-competitor-comparison.md)。
 - rfc6265bis-22: https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-rfc6265bis-22
 - OWASP Session Management Cheat Sheet: https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html
 - OWASP ASVS 5.0.0 V3: https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x12-V3-Web-Frontend-Security.md
