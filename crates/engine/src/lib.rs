@@ -44,7 +44,8 @@ impl ResponseUrl {
         if !matches!(protocol.to_ascii_lowercase().as_str(), "http" | "https")
             || authority.is_empty()
             || authority.ends_with(':')
-            || input.contains(['@', '?', '#', '\\'])
+            || authority.contains('@')
+            || input.contains(['?', '#', '\\'])
             || input.contains(char::is_control)
             || input.contains(char::is_whitespace)
         {
@@ -77,10 +78,54 @@ pub fn parse_url(s: &str) -> Result<(Origin, String)> {
     Ok((parsed.origin, parsed.url.path().to_owned()))
 }
 
+/// Only positions and closed diagnostic codes survive a rejected field.
+#[derive(Default)]
+struct Rejected(Vec<(usize, Finding)>);
+impl Rejected {
+    fn empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+impl Serialize for Rejected {
+    fn serialize<S: serde::Serializer>(&self, _: S) -> std::result::Result<S::Ok, S::Error> {
+        Err(serde::ser::Error::custom("incomplete response"))
+    }
+}
+
+fn field_value(line: &str) -> Result<&str> {
+    let line = line.trim_start_matches([' ', '\t']);
+    if line
+        .get(..11)
+        .is_some_and(|s| s.eq_ignore_ascii_case("set-cookie:"))
+    {
+        return Ok(&line[11..]);
+    }
+    // Bare names can contain a colon. Reject request/credential headers,
+    // whitespace after a header separator, and ambiguous nameless fields.
+    if let Some((prefix, rest)) = line.split(['=', ';']).next().unwrap_or("").split_once(':')
+        && (rest.is_empty()
+            || rest.starts_with(char::is_whitespace)
+            || !line.split(';').next().unwrap_or("").contains('=')
+            || matches!(
+                prefix.trim().to_ascii_lowercase().as_str(),
+                "cookie" | "authorization" | "proxy-authorization" | "x-api-key" | "set-cookie"
+            ))
+    {
+        return Err(Error::Input);
+    }
+    Ok(line)
+}
+
 /// One response, projected into value-free metadata before serialization.
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Batch {
+    #[serde(skip_deserializing, skip_serializing_if = "Rejected::empty")]
+    rejected: Rejected,
+    #[serde(skip)]
+    lines: Vec<usize>,
+    #[serde(skip)]
+    time_source: Option<&'static str>,
     schema_version: u32,
     pub origin: Option<Origin>,
     pub scope: Label,
@@ -103,6 +148,9 @@ impl Batch {
         issued: bool,
     ) -> Result<Self> {
         Ok(Self {
+            rejected: Rejected::default(),
+            lines: vec![],
+            time_source: now.map(|_| "explicit"),
             schema_version: SCHEMA_VERSION,
             origin: url.map(|u| u.origin.clone()),
             scope: Label::new(scope).map_err(|_| Error::Usage)?,
@@ -113,22 +161,24 @@ impl Batch {
         })
     }
 
-    pub fn add_field(&mut self, line: &str, path: Option<&str>) -> Result<()> {
-        if line.len() > MAX_FIELD_BYTES || self.cookies.len() >= MAX_FIELDS {
+    pub fn is_complete(&self) -> bool {
+        self.rejected.empty()
+    }
+
+    /// Called at the transport boundary before reading any fields.
+    pub fn received_at(&mut self, seconds: i64) -> Result<()> {
+        if !self.cookies.is_empty() || !self.is_complete() {
             return Err(Error::Input);
         }
-        let value = if line
-            .get(..11)
-            .is_some_and(|s| s.eq_ignore_ascii_case("set-cookie:"))
-        {
-            &line[11..]
-        } else {
-            line
-        };
-        if value
-            .split(['=', ';'])
-            .next()
-            .is_some_and(|name| name.contains(':'))
+        if self.now.is_none() {
+            self.now = Some(seconds);
+            self.time_source = Some("response");
+        }
+        Ok(())
+    }
+
+    pub fn add_field(&mut self, line: &str, path: Option<&str>) -> Result<()> {
+        if line.len() > MAX_FIELD_BYTES || self.cookies.len() + self.rejected.0.len() >= MAX_FIELDS
         {
             return Err(Error::Input);
         }
@@ -139,36 +189,77 @@ impl Batch {
             now_unix_seconds: self.now,
         };
         self.cookies
-            .push(parse_set_cookie(value, &ctx).map_err(|_| Error::Input)?);
+            .push(parse_set_cookie(field_value(line)?, &ctx).map_err(|_| Error::Input)?);
         Ok(())
     }
 
-    /// Physical lines are transient. Never serialize the input or its file name.
-    pub fn add_input(&mut self, input: &str, path: Option<&str>) -> Result<Vec<usize>> {
-        if input.len() > MAX_INPUT_BYTES {
+    /// Retain the original nonblank field ordinal even when a neighbor is malformed.
+    pub fn add_bytes(&mut self, bytes: &[u8], path: Option<&str>) -> Result<()> {
+        let index = self.cookies.len() + self.rejected.0.len();
+        if bytes.len() > MAX_FIELD_BYTES || index >= MAX_FIELDS {
             return Err(Error::Input);
         }
-        let mut lines = Vec::new();
-        for (i, line) in input.lines().enumerate() {
-            if line.len() > MAX_FIELD_BYTES {
+        let text = std::str::from_utf8(bytes).ok();
+        if text.is_none_or(|s| self.add_field(s, path).is_err()) {
+            let finding = text.and_then(diagnose_syntax).unwrap_or(Finding {
+                rule_id: "unparseable-field",
+                source: FindingSource::General,
+                verdict: Verdict::Unknown(ReasonCode::InvalidField),
+                severity: Severity::Low,
+                claim: Claim::Observed,
+                evidence: EvidenceKind::Issued,
+                name: None,
+                key: None,
+                basis: "Set-Cookie",
+                browser_dependence: None,
+                fix: Some("Supply one UTF-8 Set-Cookie field per line."),
+            });
+            self.rejected.0.push((index, finding));
+        }
+        Ok(())
+    }
+
+    pub fn add_input(&mut self, input: &str, path: Option<&str>) -> Result<Vec<usize>> {
+        self.add_input_bytes(input.as_bytes(), path)
+    }
+
+    pub fn add_input_bytes(&mut self, input: &[u8], path: Option<&str>) -> Result<Vec<usize>> {
+        if input.len() > MAX_INPUT_BYTES || !self.cookies.is_empty() || !self.is_complete() {
+            return Err(Error::Input);
+        }
+        let mut fields = Vec::new();
+        for (i, raw) in input.split_inclusive(|b| *b == b'\n').enumerate() {
+            let bytes = if let Some(line) = raw.strip_suffix(b"\n") {
+                line.strip_suffix(b"\r").unwrap_or(line)
+            } else {
+                raw
+            };
+            if bytes.len() > MAX_FIELD_BYTES {
                 return Err(Error::Input);
             }
-            if !line.trim().is_empty() {
-                self.add_field(line, path)?;
-                lines.push(i + 1);
+            if bytes.iter().all(|b| matches!(b, b' ' | b'\t')) {
+                continue;
             }
+            if fields.len() >= MAX_FIELDS {
+                return Err(Error::Input);
+            }
+            fields.push((i + 1, bytes));
         }
-        if lines.is_empty() {
+        for (line, bytes) in fields {
+            self.add_bytes(bytes, path)?;
+            self.lines.push(line);
+        }
+        if self.cookies.is_empty() {
             return Err(Error::Input);
         }
-        Ok(lines)
+        Ok(self.lines.clone())
     }
 
     pub fn load(s: &str) -> Result<Self> {
         if s.len() > MAX_INPUT_BYTES {
             return Err(Error::Snapshot);
         }
-        let batch: Self = serde_json::from_str(s).map_err(|_| Error::Snapshot)?;
+        let mut batch: Self = serde_json::from_str(s).map_err(|_| Error::Snapshot)?;
         let host = batch.origin.as_ref().map(|origin| origin.host.as_str());
         if batch.schema_version != SCHEMA_VERSION
             || batch.cookies.len() > MAX_FIELDS
@@ -179,6 +270,7 @@ impl Batch {
         {
             return Err(Error::Snapshot);
         }
+        batch.time_source = batch.now.map(|_| "snapshot");
         Ok(batch)
     }
 
@@ -245,9 +337,24 @@ impl Batch {
             findings.extend(items.into_iter().map(|item| (index, item)));
         }
         findings.extend(indexed_response_scopes(&self.cookies));
+        let mut positions = Vec::with_capacity(self.cookies.len());
+        let mut rejected = self.rejected.0.iter().peekable();
+        for i in 0..self.cookies.len() + self.rejected.0.len() {
+            if rejected.next_if(|r| r.0 == i).is_none() {
+                positions.push(i);
+            }
+        }
+        for (idx, _) in &mut findings {
+            *idx = positions[*idx];
+        }
+        findings.extend(self.rejected.0.iter().cloned());
+        findings.sort_by_key(|(i, _)| *i);
         let mut rows = Vec::new();
         for (index, mut f) in findings {
             f.evidence = evidence.clone();
+            if !self.issued && f.claim == Claim::Observed {
+                f.claim = Claim::Static;
+            }
             let suppression =
                 settings.and_then(|s| s.suppress.iter().find(|entry| entry.matches(&f)));
             rows.push(Row {
@@ -267,6 +374,11 @@ impl Batch {
             });
         }
         Ok(Analysis {
+            positions,
+            lines: self.lines.clone(),
+            now: self.now,
+            time_source: self.time_source.unwrap_or("unknown"),
+            rejected: self.rejected.0.len(),
             rows,
             cookies: self.cookies.clone(),
             inventory: inv,
@@ -284,6 +396,11 @@ pub struct Row {
     pub inactive_exception: bool,
 }
 pub struct Analysis {
+    positions: Vec<usize>,
+    lines: Vec<usize>,
+    now: Option<i64>,
+    time_source: &'static str,
+    rejected: usize,
     pub cookies: Vec<ParsedCookie>,
     pub rows: Vec<Row>,
     pub inventory: Inventory,
@@ -326,6 +443,9 @@ pub fn inspect_with_options(
 /// Re-evaluate both metadata collections with the same optional policy.
 /// Different origins and evidence levels are never compared.
 pub fn compare(old: &Batch, new: &Batch, settings: Option<&Settings>) -> Result<Comparison> {
+    if !old.is_complete() || !new.is_complete() {
+        return Err(Error::Snapshot);
+    }
     let mut diff = old
         .evaluate(settings)?
         .inventory

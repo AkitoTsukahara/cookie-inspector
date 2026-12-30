@@ -17,7 +17,9 @@ console.log(JSON.parse(json).findings.map(f => f.rule));
 
 `inspect(fields, url?, policyToml?)` returns the same JSON string as the CLI.
 Supply one field per line. The optional URL declares response context without
-fetching it. Invalid input raises an error with no original header or value.
+fetching it. All-invalid input or an exceeded limit raises an error.
+If only some fields fail, check `complete`, `rejected_count` and each finding's
+one-based `line`. Rejected fields occupy null slots in `cookies`.
 For browser ESM builds use `--target web` and initialize the generated module
 before calling `inspect`. The binding neither reads cookies nor captures traffic.
 Callers own input strings and should avoid logging them. No npm package is required.
@@ -42,3 +44,8 @@ Omitting both options preserves `inspect` behavior. The time stays unknown
 and a URL implies issued evidence. Input, policy and each snapshot allow
 1 MiB each. Field input allows 256 nonblank lines and 16 KiB per line in UTF-8.
 The binding checks sizes after conversion. Limit untrusted data before calling it.
+
+The JSON `claim` can be `static`, `observed` or `predicted`. A URL paired with
+`static` supplies context only. A missing time leaves expiry-based deletion
+unknown. See [the CLI report guide](../cli/README.md#interpreting-time-and-evidence)
+for policy and migration details.

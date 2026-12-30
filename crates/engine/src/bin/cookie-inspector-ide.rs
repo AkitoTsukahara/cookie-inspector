@@ -33,7 +33,7 @@ fn evaluate(request: Request) -> Option<Value> {
     for field in &request.fields {
         let mut batch = Batch::new(None, "editor", None, false).ok()?;
         if batch.add_field(field, None).is_err() {
-            results.push(if structured {json!([{"rule":"invalid-field","severity":"low","verdict":"unknown","claim":"observed","basis":"Set-Cookie","reason":"invalid_field"}])} else {json!(["static | UNKNOWN | invalid field"])});
+            results.push(if structured {json!([{"rule":"invalid-field","severity":"low","verdict":"unknown","claim":"static","basis":"Set-Cookie","reason":"invalid_field"}])} else {json!(["static | UNKNOWN | invalid field"])});
             continue;
         }
         let analysis = batch.evaluate(policy.as_ref()).ok()?;

@@ -21,9 +21,11 @@ internal object Report {
             when {
                 root.has("findings") -> {
                     appendLine("Evidence: " + root.field("evidence"))
+                    if (root.field("complete") == "false") appendLine("UNKNOWN | " + message("partial"))
                     for (item in root.getAsJsonArray("findings")) with(item.asJsonObject) {
                         val index = field("field_index").toIntOrNull()?.takeIf { it > 0 }
-                        val target = index?.let { "#$it" } ?: "Field unknown"
+                        val line = field("line").toIntOrNull()?.takeIf { it > 0 }
+                        val target = (index?.let { "#$it" } ?: "Field unknown") + (line?.let { " (L$it)" } ?: "")
                         val name = field("name").takeIf { it.none { c -> c in "=;:" } } ?: "—"
                         val source = when (field("source")) {
                             "policy" -> "policy (Report-only)"
@@ -39,7 +41,8 @@ internal object Report {
                             else -> "suppression unknown"
                         }
                         appendLine("$target $name | $source | ${field("severity")} | $status")
-                        appendLine(listOf("rule", "verdict", "claim", "reason", "basis", "fix").joinToString(" | ") { field(it) })
+                        val claim = if (root.field("evidence") == "static" && field("claim") == "observed") "static" else field("claim")
+                        appendLine(listOf(field("rule"), field("verdict"), claim, field("reason"), field("basis"), field("needs"), field("fix")).joinToString(" | "))
                         appendLine()
                     }
                 }

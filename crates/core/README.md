@@ -163,3 +163,15 @@ references to the cookie and context and a synchronous lookup that returns
 `Some(true)` for a public suffix, `Some(false)` for other domains, or `None`
 when unavailable. Record its `checks` for comparison. A missing finding
 alone is insufficient evidence that a violation was resolved.
+
+## Metadata and evidence
+
+Use `Label::cookie_name("tenant:sid")` for a name and
+`Label::cookie_path("/account:a@b=c")` for a path. Keep scope IDs and hosts
+under their own restrictions. Pass only the field value to the parser.
+Neither names nor paths are secret storage. They may appear in reports.
+
+When matching public enums, handle `Claim::Static`, `ReasonCode::InvalidExpiry`
+and `ReasonCode::InvalidField`. Use the same Unix second for parsing and
+policy evaluation. The persistence cap accepts a session cookie without a
+declared expiry and does not estimate session duration.

@@ -4,18 +4,27 @@ use cookie_inspector_report::inventory_json;
 use serde_json::{Value, json};
 use std::fmt::Write;
 
+fn claim(c: Claim) -> &'static str {
+    match c {
+        Claim::Static => "static",
+        Claim::Observed => "observed",
+        Claim::Predicted => "predicted",
+    }
+}
+
 impl Analysis {
     pub fn failed(&self, threshold: Option<Severity>, unknown: bool) -> bool {
-        self.rows.iter().any(|r| {
-            let f = &r.finding;
-            !r.suppressed
-                && f.source == FindingSource::General
-                && match f.verdict {
-                    Verdict::Unknown(_) => unknown,
-                    Verdict::Violation => threshold.is_some_and(|t| f.severity >= t),
-                    _ => false,
-                }
-        })
+        (unknown && self.rejected > 0)
+            || self.rows.iter().any(|r| {
+                let f = &r.finding;
+                !r.suppressed
+                    && f.source == FindingSource::General
+                    && match f.verdict {
+                        Verdict::Unknown(_) => unknown,
+                        Verdict::Violation => threshold.is_some_and(|t| f.severity >= t),
+                        _ => false,
+                    }
+            })
     }
     fn unknown_count(&self) -> usize {
         self.rows
@@ -35,17 +44,22 @@ impl Analysis {
                     Verdict::NotApplicable => ("not_applicable", None),
                     Verdict::Unknown(reason) => ("unknown", Some(reason.details())),
                 };
-                json!({"field_index":r.field_index,"exception_status":r.exception_status,
+                json!({"field_index":r.field_index,"line":self.lines.get(r.field_index-1),"exception_status":r.exception_status,
                 "rule":f.rule_id,"name":f.name.as_ref().map(Label::as_str),
                 "source":if f.source==FindingSource::General{"general"}else{"policy"},
                 "severity":match f.severity { Severity::Info=>"info", Severity::Low=>"low", Severity::Medium=>"medium", Severity::High=>"high", Severity::Critical=>"critical" },"verdict":verdict,
-                "claim":if f.claim==Claim::Predicted{"predicted"}else{"observed"},
+                "claim":claim(f.claim),
                 "reason":reason.map(|r|r.0),"needs":reason.map(|r|r.1),"basis":f.basis,"fix":f.fix,
                 "suppressed":r.suppressed,"inactive_exception":r.inactive_exception})
             })
             .collect();
-        json!({"schema_version":SCHEMA_VERSION,"evidence":if self.issued{"issued"}else{"static"},
-            "cookies":self.cookies,"findings":findings,"unknown_count":self.unknown_count(),"inventory":inventory_json(&self.inventory)})
+        let mut cookies = vec![None; self.cookies.len() + self.rejected];
+        for (&i, cookie) in self.positions.iter().zip(&self.cookies) {
+            cookies[i] = Some(cookie);
+        }
+        json!({"schema_version":SCHEMA_VERSION,"complete":self.rejected==0,"rejected_count":self.rejected,
+            "reference_time":self.now,"time_source":self.time_source,"evidence":if self.issued{"issued"}else{"static"},
+            "cookies":cookies,"findings":findings,"unknown_count":self.unknown_count(),"inventory":inventory_json(&self.inventory)})
     }
     pub fn text(&self) -> String {
         let mut output = format!(
@@ -53,7 +67,20 @@ impl Analysis {
             if self.issued { "issued" } else { "static" },
             self.unknown_count()
         );
+        writeln!(
+            output,
+            "time_source={} reference_time={} rejected={}",
+            self.time_source,
+            self.now.map_or_else(|| "unknown".into(), |n| n.to_string()),
+            self.rejected
+        )
+        .unwrap();
         for r in &self.rows {
+            if let Some(line) = self.lines.get(r.field_index - 1) {
+                write!(output, "line {line} ").unwrap();
+            } else {
+                write!(output, "field {} ", r.field_index).unwrap();
+            }
             let f = &r.finding;
             write!(
                 output,
@@ -110,7 +137,7 @@ impl Analysis {
             };
             let mut result=json!({"ruleId":f.rule_id,"level":level,
                 "message":{"text":format!("{}: {:?}. {}",f.rule_id,f.verdict,f.fix.unwrap_or(""))},
-                "properties":{"basis":f.basis,"fieldIndex":r.field_index,"reportOnly":f.source!=FindingSource::General,"suppressed":r.suppressed}});
+                "properties":{"claim":claim(f.claim),"basis":f.basis,"fieldIndex":r.field_index,"reportOnly":f.source!=FindingSource::General,"suppressed":r.suppressed}});
             if r.suppressed {
                 result["suppressions"]=json!([{"kind":"external","status":"accepted"}]);
             }
@@ -123,6 +150,6 @@ impl Analysis {
         }).collect();
         let rules: Vec<_> = ids.into_iter().map(|id| json!({"id":id})).collect();
         json!({"$schema":"https://json.schemastore.org/sarif-2.1.0.json","version":"2.1.0","runs":[{"tool":{"driver":{"name":"cookie-inspector","version":env!("CARGO_PKG_VERSION"),"rules":rules}},"results":results,
-            "properties":{"unknownCount":self.unknown_count(),"evidence":if self.issued{"issued"}else{"static"}}}]})
+            "properties":{"complete":self.rejected==0,"rejectedCount":self.rejected,"timeSource":self.time_source,"unknownCount":self.unknown_count(),"evidence":if self.issued{"issued"}else{"static"}}}]})
     }
 }

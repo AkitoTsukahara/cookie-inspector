@@ -16,7 +16,7 @@ struct Config {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Declaration {
-    #[serde(rename = "match")]
+    #[serde(rename = "match", deserialize_with = "read_name")]
     pattern: Label,
     origin: Option<String>,
     purpose: String,
@@ -34,6 +34,7 @@ struct Require {
     partitioned: Option<bool>,
     same_site: Option<Vec<SameSite>>,
     domain: Option<Label>,
+    #[serde(default, deserialize_with = "optional_path")]
     path: Option<Label>,
     prefix: Option<Label>,
     max_lifetime: Option<String>,
@@ -42,6 +43,7 @@ struct Require {
 #[serde(deny_unknown_fields)]
 pub(crate) struct Suppression {
     rule: Label,
+    #[serde(deserialize_with = "read_name")]
     cookie: Label,
     pub reason: String,
     expires: Option<toml::Spanned<String>>,

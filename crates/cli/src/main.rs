@@ -117,33 +117,43 @@ impl Args {
                 .get(parsed.as_ref().ok_or(Error::Usage)?.as_str())
                 .call()
                 .map_err(|_| Error::Fetch)?;
+            if self.now.is_none() {
+                let seconds = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_err(|_| Error::Fetch)?
+                    .as_secs();
+                batch.received_at(i64::try_from(seconds).map_err(|_| Error::Fetch)?)?;
+            }
             let mut bytes = 0;
             for h in response.headers().get_all("set-cookie") {
                 bytes += h.as_bytes().len();
                 if bytes > MAX_INPUT_BYTES {
                     return Err(Error::Input);
                 }
-                batch.add_field(
-                    std::str::from_utf8(h.as_bytes()).map_err(|_| Error::Input)?,
-                    path,
-                )?;
+                batch.add_bytes(h.as_bytes(), path)?;
+            }
+            if batch.cookies.is_empty() && !batch.is_complete() {
+                return Err(Error::Input);
             }
             return Ok((batch, vec![]));
         }
         let input = match self.files.first().map(String::as_str) {
-            None | Some("-") => read_limited(io::stdin().lock(), Error::Input)?,
-            Some(file) => read_file(file, Error::Input)?,
+            None | Some("-") => read_bytes(io::stdin().lock(), Error::Input)?,
+            Some(file) => read_bytes(
+                fs::File::open(file).map_err(|_| Error::Input)?,
+                Error::Input,
+            )?,
         };
-        let lines = batch.add_input(&input, path)?;
+        let lines = batch.add_input_bytes(&input, path)?;
         Ok((batch, lines))
     }
 }
 
-fn read_limited(reader: impl Read, error: Error) -> Result<String> {
-    let mut text = String::new();
+fn read_bytes(reader: impl Read, error: Error) -> Result<Vec<u8>> {
+    let mut text = Vec::new();
     reader
         .take(MAX_INPUT_BYTES as u64 + 1)
-        .read_to_string(&mut text)
+        .read_to_end(&mut text)
         .map_err(|_| error)?;
     if text.len() > MAX_INPUT_BYTES {
         return Err(error);
@@ -152,7 +162,8 @@ fn read_limited(reader: impl Read, error: Error) -> Result<String> {
 }
 
 fn read_file(path: &str, error: Error) -> Result<String> {
-    read_limited(fs::File::open(path).map_err(|_| error)?, error)
+    String::from_utf8(read_bytes(fs::File::open(path).map_err(|_| error)?, error)?)
+        .map_err(|_| error)
 }
 
 fn load(path: &str) -> Result<Batch> {
@@ -212,6 +223,9 @@ fn run() -> Result<(String, bool)> {
     let (mut batch, lines) = a.read()?;
     if let Some(settings) = settings.as_ref() {
         batch.policy_version = Some(settings.policy.version);
+    }
+    if !batch.is_complete() && matches!(format, "snapshot" | "draft") {
+        return Err(Error::Input);
     }
     let result = batch.evaluate(settings.as_ref())?;
     let output = match format {

@@ -10,8 +10,8 @@
   {"id":"bad-domain","input":"sid=x; Domain=example.org; Domain=","path":null,"deletion":false,"unknown":["key_incomplete"],"issue":"domain-invalid"},
   {"id":"age-wins","input":"sid=x; Max-Age=1; Max-Age=bad; Expires=01 Jan 70 00:00:00 GMT","path":"/account","expires":0,"deletion":false,"unknown":[]},
   {"id":"zero-wins","input":"sid=x; Expires=01 Jan 69 00:00:00 GMT; Max-Age=0","path":"/account","expires":3124224000,"deletion":true,"unknown":[]},
-  {"id":"year69","input":"sid=x; Expires=01 Jan 69 00:00:00 GMT","path":"/account","expires":3124224000,"deletion":null,"unknown":["time_unknown"]},
-  {"id":"year70","input":"sid=x; Expires=01 Jan 70 00:00:00 GMT; Expires=bad","path":"/account","expires":0,"deletion":null,"unknown":["time_unknown"],"issue":"expires-unparseable"},
-  {"id":"leap2000","input":"sid=x; Expires=29 Feb 00 00:00:00 GMT","path":"/account","expires":951782400,"deletion":null,"unknown":["time_unknown"]},
+  {"id":"year69","input":"sid=x; Expires=01 Jan 69 00:00:00 GMT","path":"/account","expires":3124224000,"deletion":null,"unknown":["time_unknown","time_unknown"]},
+  {"id":"year70","input":"sid=x; Expires=01 Jan 70 00:00:00 GMT; Expires=bad","path":"/account","expires":0,"deletion":null,"unknown":["time_unknown","time_unknown"],"issue":"expires-unparseable"},
+  {"id":"leap2000","input":"sid=x; Expires=29 Feb 00 00:00:00 GMT","path":"/account","expires":951782400,"deletion":null,"unknown":["time_unknown","time_unknown"]},
   {"id":"leap1900","input":"sid=x; Expires=29 Feb 1900 00:00:00 GMT","path":"/account","expires":null,"deletion":false,"unknown":[],"issue":"expires-unparseable"}
 ]

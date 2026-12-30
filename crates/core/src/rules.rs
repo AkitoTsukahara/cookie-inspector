@@ -92,6 +92,18 @@ pub fn evaluate_issued(
         checks.retain(|(id, _)| !skipped.contains(id));
         checks.extend(skipped.map(|id| (id, Verdict::NotApplicable)));
     }
+    if cookie.metadata.is_deletion.is_none() && cookie.expires_unix_seconds.is_some() {
+        for f in &mut findings {
+            if matches!(
+                f.rule_id,
+                "secure-missing" | "httponly-missing" | "samesite-absent"
+            ) && f.verdict == Violation
+            {
+                f.verdict = Unknown(ReasonCode::TimeUnknown);
+                f.fix = Some("Supply observation time to distinguish issuance from deletion.");
+            }
+        }
+    }
     checks.extend(findings.iter().map(|f| (f.rule_id, f.verdict)));
     IssuedEvaluation { findings, checks }
 }

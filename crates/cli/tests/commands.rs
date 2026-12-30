@@ -194,3 +194,109 @@ fn conflicting_suppressions_are_never_order_dependent() {
     }
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn malformed_fields_are_local_but_incomplete_exports_fail() {
+    let input = "a=fixture-secret; SameSite=None\r\n\r\nAuthorization: Bearer fixture-secret\r\nCookie:sid=fixture-secret\nb=fixture-secret; SameSite=None";
+    let result = run(&["inspect", "--format", "json"], input, 0);
+    let doc: Value = serde_json::from_str(&result).unwrap();
+    assert_eq!(doc["complete"], false);
+    assert_eq!(doc["rejected_count"], 2);
+    assert_eq!(doc["cookies"][3]["metadata"]["name"], "b");
+    assert!(
+        doc["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["field_index"] == 4 && r["line"] == 5)
+    );
+    run(&["inspect", "--fail-on-unknown"], input, 1);
+    for format in ["snapshot", "draft"] {
+        assert!(run(&["inspect", "--format", format], input, 2).is_empty());
+    }
+    for invalid in [
+        "Authorization:fixture-secret=foo",
+        "Cookie:sid=fixture-secret",
+        "Proxy-Authorization: Basic fixture-secret",
+        "sid=fixture-secret\0",
+    ] {
+        assert!(run(&["inspect"], invalid, 2).is_empty());
+    }
+    let file = std::env::temp_dir().join(format!("cookie-lines-{}.txt", std::process::id()));
+    fs::write(
+        &file,
+        b"a=fixture-secret\ninvalid=fixture-secret\xff\nb=fixture-secret; SameSite=None",
+    )
+    .unwrap();
+    let output = run(
+        &["inspect", file.to_str().unwrap(), "--format", "sarif"],
+        "",
+        0,
+    );
+    fs::remove_file(file).unwrap();
+    let sarif: Value = serde_json::from_str(&output).unwrap();
+    let results = sarif["runs"][0]["results"].as_array().unwrap();
+    assert!(results.iter().any(|r| r["ruleId"] == "unparseable-field"
+        && r["locations"][0]["physicalLocation"]["region"]["startLine"] == 2));
+    assert!(
+        results
+            .iter()
+            .any(|r| r["properties"]["claim"] == "predicted"
+                && r["locations"][0]["physicalLocation"]["region"]["startLine"] == 3)
+    );
+}
+
+#[test]
+fn response_time_and_replay_are_distinct() {
+    for explicit in [false, true] {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/", listener.local_addr().unwrap());
+        let thread = std::thread::spawn(move || {
+            let (mut conn, _) = listener.accept().unwrap();
+            let mut buffer = [0; 4096];
+            assert!(conn.read(&mut buffer).unwrap() > 0);
+            conn.write_all(b"HTTP/1.1 200 OK\r\nSet-Cookie: sid=fixture-secret; Expires=Thu, 01 Jan 1970 00:00:10 GMT\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").unwrap();
+        });
+        let mut args = vec!["inspect", "--fetch", url.as_str(), "--format", "json"];
+        if explicit {
+            args.extend(["--now", "0"]);
+        }
+        let result: Value = serde_json::from_str(&run(&args, "", 0)).unwrap();
+        thread.join().unwrap();
+        assert_eq!(
+            result["time_source"],
+            if explicit { "explicit" } else { "response" }
+        );
+        assert_eq!(result["cookies"][0]["metadata"]["is_deletion"], !explicit);
+        assert!(
+            result["findings"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|r| r["claim"] != "static")
+        );
+    }
+    let file = std::env::temp_dir().join(format!("cookie-time-{}.json", std::process::id()));
+    let data = run(
+        &["inspect", "--now", "0", "--format", "snapshot"],
+        "sid=fixture-secret; Expires=01 Jan 70 00:00:10 GMT",
+        0,
+    );
+    fs::write(&file, data).unwrap();
+    let replay: Value = serde_json::from_str(&run(
+        &[
+            "inspect",
+            "--saved",
+            file.to_str().unwrap(),
+            "--format",
+            "json",
+        ],
+        "",
+        0,
+    ))
+    .unwrap();
+    fs::remove_file(file).unwrap();
+    assert_eq!(replay["time_source"], "snapshot");
+    assert_eq!(replay["reference_time"], 0);
+    assert_eq!(replay["cookies"][0]["metadata"]["is_deletion"], false);
+}
