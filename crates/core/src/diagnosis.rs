@@ -6,7 +6,7 @@ pub enum PolicyMode {
     ReportOnly,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Purpose {
     Session,
     AuthRefresh,
@@ -46,7 +46,7 @@ pub struct Policy {
     pub rules: Vec<PolicyRule>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ReasonCode {
     PurposeUndeclared,
     SchemeUnknown,
@@ -61,6 +61,7 @@ pub enum ReasonCode {
     KeyIncomplete,
     SequenceUnknown,
     IncompleteFlow,
+    CheckIncomplete,
     PolicyChanged,
     TimeUnknown,
     AttributesUnknown,
@@ -88,6 +89,10 @@ impl ReasonCode {
                 ("observation_scope_changed", "repeat with the same scope")
             }
             Self::KeyIncomplete => ("key_incomplete", "resolve the complete cookie key"),
+            Self::CheckIncomplete => (
+                "check_incomplete",
+                "evaluate the same rule on every observation",
+            ),
             Self::IncompleteFlow => (
                 "incomplete_flow",
                 "capture the entire login through logout flow",
@@ -100,7 +105,7 @@ impl ReasonCode {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Verdict {
     Ok,
     Violation,

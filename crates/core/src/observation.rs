@@ -13,7 +13,7 @@ pub struct Origin {
     pub port: u16,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Source {
     pub name: Label,
     pub version: Label,

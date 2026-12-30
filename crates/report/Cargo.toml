@@ -1,0 +1,15 @@
+[package]
+name = "cookie-inspector-report"
+description = "Render cookie metadata inventories and comparisons as JSON and text"
+repository = "https://github.com/AkitoTsukahara/cookie-inspector"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+cookie-inspector-core = { path = "../core", version = "0.1.0" }
+serde_json = "1"
+
+[lints]
+workspace = true
