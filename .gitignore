@@ -1,1 +1,6 @@
 /target/
+/ide/.gradle/
+/ide/.kotlin/
+/ide/.intellijPlatform/
+/ide/build/
+/ide/.idea/
