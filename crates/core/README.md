@@ -4,8 +4,23 @@ Rust types for recording HTTP cookie metadata without storing cookie values.
 Represent a server response, a browser storage decision, or a browser send
 decision separately. The crate performs no I/O and has no external dependencies.
 
-This preview provides data models and a snapshot compatibility check. It does
-not parse headers, capture traffic, evaluate policies, or compute a full diff.
+Parse individual Set-Cookie fields and check snapshot compatibility.
+Traffic capture, policy evaluation and full diffs are outside this preview.
+
+## Parse an HTTP response field
+
+Pass each field value separately, preserving commas in Expires. The parser
+retains the value length and prefix-spoof flag. Supply request context only
+when available. Scope resolution currently supports ASCII DNS names and
+paths representable as labels. A candidate key cannot prove storage.
+
+```rust
+use cookie_inspector_core::{parse_set_cookie, ParseContext};
+
+let cookie = parse_set_cookie("id=demo; Secure; Max-Age=0", &ParseContext::default()).unwrap();
+assert_eq!(cookie.metadata.is_deletion, Some(true));
+assert!(cookie.key.is_none());
+```
 
 ## Check whether two snapshots are comparable
 

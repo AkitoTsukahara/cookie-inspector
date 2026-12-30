@@ -2,7 +2,7 @@
 
 Cookie Inspector は、HTTP Cookie の属性と観測結果を扱う Rust ライブラリです。サーバーが発行した Cookie と、ブラウザが実際に保存・送信した Cookie を区別して記録できます。Cookie の値をモデルに渡す必要はありません。
 
-**開発プレビュー** — 現在利用できるのは `cookie-inspector-core` のデータ型と比較前の整合性チェックです。Set-Cookie の解析、ポリシーの自動評価、ブラウザからの収集、CLI はまだ提供していません。
+**開発プレビュー** — 現在利用できるのは `cookie-inspector-core` の Set-Cookie 解析、観測モデル、比較前の整合性チェックです。ポリシーの自動評価、ブラウザからの収集、CLI はまだ提供していません。
 
 ## Rust から使う
 
@@ -10,30 +10,27 @@ crates.io には未公開です。Rust stable と Git を用意し、利用す�
 
 ```toml
 [dependencies]
-cookie-inspector-core = { git = "https://github.com/AkitoTsukahara/cookie-inspector.git", rev = "0382e57669f3f1fbc5320b43e2ea8d4ccd1a0fd7" }
+cookie-inspector-core = { git = "https://github.com/AkitoTsukahara/cookie-inspector.git", rev = "02a464fa36048718b747902b69ae91735d88533d" }
 ```
 
-## Cookie の属性を表す
+## Set-Cookie を解析する
 
-たとえば、HTTPS の応答で `Secure` と `HttpOnly` が付いた Cookie を確認したとします。確認できた属性だけを記録し、値の長さや削除指示の有無が不明な場合は `None` にできます。
+応答のヘッダー名を除いた値を 1 行ずつ渡します。複数の行を扱う場合は `parse_set_cookies` に各行をそのまま渡してください。Expires 内のカンマで分割する必要はありません。
 
 ```rust
-use cookie_inspector_core::{Attribute, CookieMetadata, EvidenceKind, Label};
+use cookie_inspector_core::{parse_set_cookie, ParseContext};
 
-let cookie = CookieMetadata {
-    name: Some(Label::new("session").unwrap()),
-    value_length_octets: None,
-    nameless_prefix_spoof: None,
-    attributes: Some(vec![Attribute::Secure, Attribute::HttpOnly]),
-    is_deletion: None,
+let context = ParseContext {
+    host: Some("app.example.org"),
+    request_path: Some("/account/login"),
+    ..Default::default()
 };
-let evidence = EvidenceKind::Issued;
-
-assert_eq!(cookie.name.as_ref().unwrap().as_str(), "session");
-assert!(matches!(evidence, EvidenceKind::Issued));
+let cookie = parse_set_cookie("session=demo; Secure; HttpOnly; Max-Age=0", &context).unwrap();
+assert_eq!(cookie.metadata.is_deletion, Some(true));
+assert_eq!(cookie.key.unwrap().path.as_str(), "/account");
 ```
 
-`Issued` は応答に Set-Cookie が含まれていたことを表します。ブラウザが保存したか、後続のリクエストで送信したかを判断するには、それぞれの観測結果が必要です。
+削除指示の発行を確認できても、ブラウザに残っている Cookie が実際に削除されたかどうかは別途観測が必要です。
 
 ## データの取り扱い
 
