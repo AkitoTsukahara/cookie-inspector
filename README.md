@@ -2,7 +2,7 @@
 
 Cookie Inspector は、HTTP Cookie の属性と観測結果を扱う Rust ライブラリです。サーバーが発行した Cookie と、ブラウザが実際に保存・送信した Cookie を区別して記録できます。Cookie の値をモデルに渡す必要はありません。
 
-**開発プレビュー** — 現在利用できるのは `cookie-inspector-core` の Set-Cookie 解析、観測モデル、比較前の整合性チェックです。ポリシーの自動評価、ブラウザからの収集、CLI はまだ提供していません。
+**開発プレビュー** — 現在利用できるのは `cookie-inspector-core` の Set-Cookie 解析、属性診断、観測モデル、比較前の整合性チェックです。ポリシーの自動評価、ブラウザからの収集、CLI はまだ提供していません。
 
 ## Rust から使う
 
@@ -10,7 +10,7 @@ crates.io には未公開です。Rust stable と Git を用意し、利用す�
 
 ```toml
 [dependencies]
-cookie-inspector-core = { git = "https://github.com/AkitoTsukahara/cookie-inspector.git", rev = "02a464fa36048718b747902b69ae91735d88533d" }
+cookie-inspector-core = { git = "https://github.com/AkitoTsukahara/cookie-inspector.git", rev = "743150c67470c46a27bdd11ea30a498c14e39349" }
 ```
 
 ## Set-Cookie を解析する
@@ -18,7 +18,7 @@ cookie-inspector-core = { git = "https://github.com/AkitoTsukahara/cookie-inspec
 応答のヘッダー名を除いた値を 1 行ずつ渡します。複数の行を扱う場合は `parse_set_cookies` に各行をそのまま渡してください。Expires 内のカンマで分割する必要はありません。
 
 ```rust
-use cookie_inspector_core::{parse_set_cookie, ParseContext};
+use cookie_inspector_core::{diagnose_issued, parse_set_cookie, DiagnosisContext, ParseContext};
 
 let context = ParseContext {
     host: Some("app.example.org"),
@@ -27,6 +27,8 @@ let context = ParseContext {
 };
 let cookie = parse_set_cookie("session=demo; Secure; HttpOnly; Max-Age=0", &context).unwrap();
 assert_eq!(cookie.metadata.is_deletion, Some(true));
+let findings = diagnose_issued(&cookie, &DiagnosisContext::default());
+assert!(findings.iter().any(|f| f.rule_id == "samesite-absent"));
 assert_eq!(cookie.key.unwrap().path.as_str(), "/account");
 ```
 

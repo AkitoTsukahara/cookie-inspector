@@ -1,0 +1,107 @@
+use cookie_inspector_core::*;
+
+fn parse(s: &str) -> ParsedCookie {
+    parse_set_cookie(
+        s,
+        &ParseContext {
+            host: Some("app.example.org"),
+            request_path: Some("/"),
+            ..Default::default()
+        },
+    )
+    .unwrap()
+}
+
+fn report(s: &str) -> Vec<Finding> {
+    diagnose_issued(
+        &parse(s),
+        &DiagnosisContext {
+            host: Some("app.example.org"),
+            scheme: Some(Scheme::Https),
+            purpose: Some(Purpose::Session),
+            now_unix_seconds: Some(0),
+        },
+    )
+}
+
+#[test]
+fn safe_session_and_cross_site_exception() {
+    assert!(report("__Host-sid=x; Secure; HttpOnly; Path=/; SameSite=Lax").is_empty());
+    let notices = report("embed=x; Secure; HttpOnly; SameSite=None");
+    assert_eq!(notices.len(), 1);
+    assert_eq!(notices[0].severity, Severity::Info);
+    assert_ne!(notices[0].verdict, Verdict::Violation);
+}
+
+#[test]
+fn missing_purpose_and_scheme_are_unknown() {
+    let f = diagnose_issued(&parse("id=x; SameSite=Lax"), &DiagnosisContext::default());
+    assert!(
+        f.iter()
+            .any(|v| v.verdict == Verdict::Unknown(ReasonCode::PurposeUndeclared))
+    );
+    assert!(
+        f.iter()
+            .any(|v| v.verdict == Verdict::Unknown(ReasonCode::SchemeUnknown))
+    );
+    assert!(f.iter().all(|v| v.verdict != Verdict::Violation));
+}
+
+#[test]
+fn predicted_rejection_is_not_browser_evidence() {
+    let f = report("sid=secret; Partitioned; SameSite=None");
+    let predicted = f
+        .iter()
+        .find(|v| v.rule_id == "samesite-none-insecure")
+        .unwrap();
+    assert_eq!(predicted.claim, Claim::Predicted);
+    assert_eq!(predicted.evidence, EvidenceKind::Issued);
+    assert!(predicted.browser_dependence.is_some());
+    assert!(f.iter().any(|v| v.rule_id == "partitioned-insecure"));
+    assert!(!format!("{f:?}").contains("secret"));
+}
+
+#[test]
+fn rule_ids_have_basis_and_fixes() {
+    for (input, id) in [
+        ("sid=x", "secure-missing"),
+        ("sid=x", "httponly-missing"),
+        ("__Host-sid=x; Secure", "prefix-host-violation"),
+        ("__secure-sid=x", "prefix-case-mismatch"),
+        ("__Host-Http-sid=x; Secure; Path=/", "prefix-http-violation"),
+        ("sid=x; Domain=example.org", "domain-broad"),
+        ("sid=x; Domain=ample.org", "domain-mismatch"),
+        ("sid=x; Max-Age=34560001", "lifetime-exceeds-cap"),
+        ("sid=x; Expires=invalid", "expires-unparseable"),
+        ("sid=x; SameSite=bogus", "samesite-invalid"),
+        ("=__Host-secret", "nameless-prefix-spoof"),
+    ] {
+        let f = report(input)
+            .into_iter()
+            .find(|v| v.rule_id == id)
+            .unwrap_or_else(|| panic!("{id}"));
+        assert_eq!(f.verdict, Verdict::Violation);
+        assert!(!f.basis.is_empty());
+        assert!(f.fix.is_some());
+    }
+    assert!(diagnose_syntax("id=x\t").is_none());
+    assert_eq!(
+        diagnose_syntax("id=x\n").unwrap().rule_id,
+        "control-character"
+    );
+}
+
+#[test]
+fn duplicates_and_distinct_scopes() {
+    let fields = [
+        parse("a=x"),
+        parse("a=y; Path=/"),
+        parse("a=z; Path=/other"),
+        parse("a=x; Partitioned"),
+    ];
+    let f = diagnose_response_scopes(&fields);
+    assert_eq!(
+        f.iter().map(|x| x.rule_id).collect::<Vec<_>>(),
+        ["duplicate-in-response", "scope-collision"]
+    );
+}
