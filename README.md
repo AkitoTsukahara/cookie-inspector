@@ -1,8 +1,22 @@
 # Cookie Inspector
 
-Cookie Inspector は、HTTP Cookie の属性と観測結果を扱う Rust ライブラリです。サーバーが発行した Cookie と、ブラウザが実際に保存・送信した Cookie を区別して記録できます。Cookie の値をモデルに渡す必要はありません。
+Cookie Inspector は HTTP の Set-Cookie を解析し、属性の不足や用途別ポリシーの違反、前回からの変更を報告します。CLI、Rust、WebAssembly から利用できます。Cookie 値は解析後のデータやレポートに残しません。
 
-**開発プレビュー** — 現在利用できるのは `cookie-inspector-core` の Set-Cookie 解析、属性診断、用途別ポリシー評価、ライフサイクル検証、インベントリと退行差分です。`cookie-inspector-report` で JSON・テキストの出力とポリシー下書きの生成ができます。設定ファイルの読み込み、ブラウザからの収集、CLI はまだ提供していません。
+## CLI で試す
+
+Rust stable を用意し、リポジトリのルートで実行します。次の例は付属のサンプルを使い、対象サイトには接続しません。
+
+```sh
+cargo run --locked -p cookie-inspector-cli -- inspect fixtures/response.txt --url https://app.example.org/login --policy fixtures/policy.toml
+```
+
+`sid` の `SameSite=None` と Secure の組み合わせなどを確認できます。`--url` は発行元を指定します。実際に HTTP 応答を取得する場合に限り、許可を得た宛先を `--fetch` に指定してください。
+
+| 目的 | 手順 |
+|---|---|
+| TOML ポリシーの検証、CI の終了コード、JSON・SARIF、保存と差分 | [CLI ガイド](crates/cli/README.md) |
+| Node.js から解析する | [Wasm / JavaScript ガイド](crates/wasm/README.md) |
+| Rust サーバーの最終応答を観測する | [観測アダプター](crates/observe/README.md) |
 
 ## Rust から使う
 
@@ -10,9 +24,9 @@ crates.io には未公開です。Rust stable と Git を用意し、利用す�
 
 ```toml
 [dependencies]
-cookie-inspector-core = { git = "https://github.com/AkitoTsukahara/cookie-inspector.git", rev = "4a962811a6a3e1ae3f701e5a2a404d79ec5ded3d" }
+cookie-inspector-core = { git = "https://github.com/AkitoTsukahara/cookie-inspector.git", rev = "b39c7d75ba4eed530c9061c961a7ab3779b9183d" }
 # JSON・テキスト出力を使う場合
-cookie-inspector-report = { git = "https://github.com/AkitoTsukahara/cookie-inspector.git", rev = "4a962811a6a3e1ae3f701e5a2a404d79ec5ded3d" }
+cookie-inspector-report = { git = "https://github.com/AkitoTsukahara/cookie-inspector.git", rev = "b39c7d75ba4eed530c9061c961a7ab3779b9183d" }
 ```
 
 ## Set-Cookie を解析する
