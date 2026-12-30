@@ -1,0 +1,153 @@
+use cookie_inspector_engine::inspect;
+use serde_json::Value;
+use std::{
+    fs,
+    io::{Read, Write},
+    process::{Command, Stdio},
+};
+
+const FIELDS: &str = include_str!("../../../fixtures/response.txt");
+const POLICY: &str = include_str!("../../../fixtures/policy.toml");
+const URL: &str = "https://app.example.org/login";
+
+fn run(args: &[&str], input: &str, code: i32) -> String {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_cookie-inspector"))
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(input.as_bytes())
+        .unwrap();
+    let out = child.wait_with_output().unwrap();
+    let stdout = String::from_utf8(out.stdout).unwrap();
+    let stderr = String::from_utf8(out.stderr).unwrap();
+    assert!(!stdout.contains("fixture-secret") && !stderr.contains("fixture-secret"));
+    assert_eq!(out.status.code(), Some(code), "{stderr}");
+    stdout
+}
+
+#[test]
+fn rust_and_cli_match() {
+    let policy = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/policy.toml");
+    run(&["validate", policy], "", 0);
+    let cli = run(
+        &[
+            "inspect", "--format", "json", "--url", URL, "--policy", policy,
+        ],
+        FIELDS,
+        0,
+    );
+    assert_eq!(
+        inspect(FIELDS, Some(URL), Some(POLICY)).unwrap(),
+        cli.trim()
+    );
+    let report: Value = serde_json::from_str(&cli).unwrap();
+    assert_eq!(report["cookies"].as_array().unwrap().len(), 2);
+    assert!(
+        report["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v["rule"] == "policy-secure")
+    );
+    let sarif: Value =
+        serde_json::from_str(&run(&["inspect", "--format", "sarif"], FIELDS, 0)).unwrap();
+    assert_eq!(sarif["version"], "2.1.0");
+    assert!(sarif["runs"][0]["results"].as_array().unwrap().len() > 1);
+}
+
+#[test]
+fn thresholds_and_redacted_errors() {
+    run(&["inspect", "--url", URL, "--fail-on", "high"], FIELDS, 1);
+    run(&["inspect", "--fail-on-unknown"], "id=fixture-secret", 1);
+    run(&["inspect"], "id=fixture-secret\0", 2);
+    run(&["inspect"], "Authorization: Bearer fixture-secret", 2);
+    run(
+        &[
+            "inspect",
+            "--fetch",
+            "https://fixture-secret@app.example.org/",
+        ],
+        "",
+        2,
+    );
+    run(
+        &[
+            "inspect",
+            "--url",
+            "https://app.example.org/?token=fixture-secret",
+        ],
+        FIELDS,
+        2,
+    );
+    run(&["inspect", "--format", "draft"], FIELDS, 0);
+}
+
+#[test]
+fn snapshots_and_report_only() {
+    let dir = std::env::temp_dir().join(format!("cookie-inspector-test-{}", std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    let paths = ["a", "b", "policy"].map(|s| dir.join(s).to_str().unwrap().to_owned());
+    let [a, b, policy] = paths.each_ref().map(|s| s.as_str());
+    let args = ["inspect", "--url", URL, "--format", "snapshot"];
+    let safe = "sid=fixture-secret; Secure; HttpOnly; SameSite=Lax";
+    fs::write(a, run(&args, safe, 0)).unwrap();
+    fs::write(
+        b,
+        run(&args, "sid=fixture-secret; HttpOnly; SameSite=Lax", 0),
+    )
+    .unwrap();
+    assert!(run(&["diff", a, b], "", 0).contains("weakened secure"));
+    assert!(run(&["diff", b, a, "--format", "json"], "", 0).contains("resolved_violation"));
+    fs::write(policy, POLICY.replace("\"Lax\"", "\"Strict\"")).unwrap();
+    assert!(
+        run(
+            &[
+                "inspect",
+                "--saved",
+                a,
+                "--policy",
+                policy,
+                "--fail-on",
+                "low"
+            ],
+            "",
+            0
+        )
+        .contains("policy-samesite")
+    );
+    fs::write(
+        policy,
+        "version = 1\n[[cookie]]\nmatch='id'\npurpose='TODO'",
+    )
+    .unwrap();
+    run(&["validate", policy], "", 2);
+    fs::write(a, "{\"schema_version\":99,\"value\":\"fixture-secret\"}").unwrap();
+    run(&["inspect", "--saved", a], "", 2);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn fetch_reads_redirect_response_without_following() {
+    let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/", server.local_addr().unwrap());
+    let thread = std::thread::spawn(move || {
+        let (mut conn, _) = server.accept().unwrap();
+        let mut buf = [0; 4096];
+        let n = conn.read(&mut buf).unwrap();
+        let headers = String::from_utf8_lossy(&buf[..n]).to_lowercase();
+        assert!(!headers.contains("authorization:") && !headers.contains("cookie:"));
+        conn.write_all(b"HTTP/1.1 302 Found\r\nLocation: /redirect\r\nSet-Cookie: sid=fixture-secret; HttpOnly\r\nSet-Cookie: other=fixture-secret; Secure\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").unwrap();
+    });
+    let output = run(&["inspect", "--fetch", &url, "--format", "json"], "", 0);
+    thread.join().unwrap();
+    let report: Value = serde_json::from_str(&output).unwrap();
+    assert_eq!(report["cookies"].as_array().unwrap().len(), 2);
+    assert_eq!(report["evidence"], "issued");
+}

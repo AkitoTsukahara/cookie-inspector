@@ -1,0 +1,178 @@
+use super::{Error, Result, parse_url};
+use cookie_inspector_core::*;
+use serde::Deserialize;
+use time::{Date, macros::format_description};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Config {
+    version: u32,
+    default_mode: Option<String>,
+    #[serde(default)]
+    cookie: Vec<Declaration>,
+    #[serde(default)]
+    suppress: Vec<Suppression>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Declaration {
+    #[serde(rename = "match")]
+    pattern: Label,
+    origin: Option<String>,
+    purpose: String,
+    #[serde(rename = "owner")]
+    _owner: Option<String>,
+    #[serde(default)]
+    require: Require,
+}
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Require {
+    secure: Option<bool>,
+    http_only: Option<bool>,
+    host_only: Option<bool>,
+    partitioned: Option<bool>,
+    same_site: Option<Vec<SameSite>>,
+    domain: Option<Label>,
+    path: Option<Label>,
+    prefix: Option<Label>,
+    max_lifetime: Option<String>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Suppression {
+    rule: Label,
+    cookie: Label,
+    pub reason: String,
+    expires: Option<String>,
+    #[serde(skip)]
+    deadline: Option<i64>,
+}
+
+impl Suppression {
+    pub fn matches(&self, f: &Finding) -> bool {
+        if self.rule.as_str() != f.rule_id {
+            return false;
+        }
+        let Some(name) = f.name.as_ref().map(Label::as_str) else {
+            return false;
+        };
+        match self.cookie.as_str().split_once('*') {
+            Some((a, b)) => name.strip_prefix(a).is_some_and(|s| s.ends_with(b)),
+            None => self.cookie.as_str() == name,
+        }
+    }
+    pub fn active(&self, now: Option<i64>) -> bool {
+        self.deadline.is_none_or(|end| now.is_some_and(|t| t < end))
+    }
+}
+
+fn seconds(s: &str) -> Result<u64> {
+    let (v, n) = [('s', 1), ('m', 60), ('h', 3600), ('d', 86400)]
+        .into_iter()
+        .find_map(|(suffix, n)| s.strip_suffix(suffix).map(|v| (v, n)))
+        .ok_or(Error::Policy)?;
+    v.parse::<u64>()
+        .ok()
+        .and_then(|v| v.checked_mul(n))
+        .ok_or(Error::Policy)
+}
+
+// Exact names and patterns with a single wildcard. Two glob languages
+// intersect iff their fixed prefixes and their fixed suffixes are compatible.
+fn overlaps(a: &str, b: &str) -> bool {
+    match (a.split_once('*'), b.split_once('*')) {
+        (None, None) => a == b,
+        (Some((prefix, suffix)), None) => b
+            .strip_prefix(prefix)
+            .is_some_and(|tail| tail.ends_with(suffix)),
+        (None, Some(_)) => overlaps(b, a),
+        (Some((x, y)), Some((u, v))) => {
+            (x.starts_with(u) || u.starts_with(x)) && (y.ends_with(v) || v.ends_with(y))
+        }
+    }
+}
+
+pub struct Settings {
+    pub policy: Policy,
+    pub(crate) suppress: Vec<Suppression>,
+}
+pub fn validate(input: &str) -> Result<Settings> {
+    let mut c: Config = toml::from_str(input).map_err(|_| Error::Policy)?;
+    if c.version == 0 {
+        return Err(Error::Policy);
+    }
+    let mode = match c.default_mode.as_deref().unwrap_or("report-only") {
+        "report-only" => PolicyMode::ReportOnly,
+        "discovery" => PolicyMode::Discovery,
+        _ => return Err(Error::Policy),
+    };
+    let mut rules: Vec<PolicyRule> = vec![];
+    for item in c.cookie {
+        let purpose = match item.purpose.as_str() {
+            "session" => Purpose::Session,
+            "auth-refresh" => Purpose::AuthRefresh,
+            "csrf-token" => Purpose::CsrfToken,
+            "preference" => Purpose::Preference,
+            "analytics" => Purpose::Analytics,
+            "third-party-embed" => Purpose::ThirdPartyEmbed,
+            "other" => Purpose::Other,
+            _ => return Err(Error::Policy),
+        };
+        let origin = item
+            .origin
+            .as_deref()
+            .map(|s| {
+                let (origin, path) = parse_url(s).map_err(|_| Error::Policy)?;
+                if path != "/" {
+                    return Err(Error::Policy);
+                }
+                Ok(origin)
+            })
+            .transpose()?;
+        let r = item.require;
+        let rule = PolicyRule {
+            name_pattern: item.pattern,
+            origin,
+            purpose,
+            exceptions: vec![],
+            require: Requirements {
+                secure: r.secure,
+                http_only: r.http_only,
+                host_only: r.host_only,
+                partitioned: r.partitioned,
+                domain: r.domain,
+                path: r.path,
+                allowed_same_site: r.same_site,
+                prefix: r.prefix,
+                max_lifetime_seconds: r.max_lifetime.as_deref().map(seconds).transpose()?,
+            },
+        };
+        rule.validate().map_err(|_| Error::Policy)?;
+        if rules.iter().any(|old| {
+            overlaps(old.name_pattern.as_str(), rule.name_pattern.as_str())
+                && (old.origin.is_none() || rule.origin.is_none() || old.origin == rule.origin)
+        }) {
+            return Err(Error::Policy);
+        }
+        rules.push(rule);
+    }
+    for entry in &mut c.suppress {
+        if entry.reason.trim().is_empty() || entry.cookie.as_str().matches('*').count() > 1 {
+            return Err(Error::Policy);
+        }
+        if let Some(day) = &entry.expires {
+            let date = Date::parse(day, format_description!("[year]-[month]-[day]"))
+                .map_err(|_| Error::Policy)?;
+            entry.deadline = Some(date.midnight().assume_utc().unix_timestamp());
+        }
+    }
+    Ok(Settings {
+        policy: Policy {
+            version: c.version,
+            mode,
+            rules,
+        },
+        suppress: c.suppress,
+    })
+}

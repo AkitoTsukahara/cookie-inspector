@@ -1,6 +1,7 @@
 use crate::Label;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum SameSite {
     Strict,
     Lax,
@@ -10,6 +11,7 @@ pub enum SameSite {
 /// Attribute occurrences in input order, including duplicates. Invalid input
 /// retains only its kind. Unknown attribute names and values are discarded.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum Attribute {
     Secure,
     HttpOnly,
@@ -23,6 +25,7 @@ pub enum Attribute {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum Partition {
     Unpartitioned,
     /// Complete normalized partition identity supplied by the adapter.
@@ -31,6 +34,8 @@ pub enum Partition {
 
 /// Only construct when every component is known.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct CookieKey {
     pub name: Label,
     pub domain: Label,
@@ -40,6 +45,8 @@ pub struct CookieKey {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct CookieMetadata {
     /// None denotes a nameless cookie.
     pub name: Option<Label>,

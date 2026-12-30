@@ -1,0 +1,2 @@
+Set-Cookie: sid=fixture-secret; HttpOnly; SameSite=None; Path=/
+Set-Cookie: theme=fixture-secret; Secure; SameSite=Lax; Expires=Wed, 09 Jun 2027 10:18:14 GMT

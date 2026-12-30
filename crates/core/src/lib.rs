@@ -47,6 +47,8 @@ impl std::error::Error for CoreError {}
 /// A single normalized metadata field. Never pass raw URLs, headers, or values.
 /// Debug output hides identifiers even when they contain sensitive names.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(try_from = "String"))]
 pub struct Label(String);
 
 impl Label {
@@ -74,3 +76,11 @@ impl std::fmt::Debug for Label {
 
 mod inventory;
 pub use inventory::*;
+
+#[cfg(feature = "serde")]
+impl TryFrom<String> for Label {
+    type Error = CoreError;
+    fn try_from(s: String) -> Result<Self, Self::Error> {
+        Label::new(&s)
+    }
+}

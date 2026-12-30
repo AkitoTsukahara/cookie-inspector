@@ -1,0 +1,15 @@
+version = 1
+default_mode = "report-only"
+
+[[cookie]]
+match = "sid"
+origin = "https://app.example.org"
+purpose = "session"
+[cookie.require]
+secure = true
+http_only = true
+same_site = ["Strict", "Lax"]
+
+[[cookie]]
+match = "theme"
+purpose = "preference"
