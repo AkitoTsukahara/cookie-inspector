@@ -13,7 +13,7 @@ internal object Report {
         ?.take(180)?.replace(Regex("[\\p{Cntrl}]"), " ") ?: "—"
 
     fun render(input: String): String {
-        require(input.length <= 2_097_152)
+        require(input.length <= 2_097_152 && input.toByteArray().size <= 2_097_152)
         val root = JsonParser.parseString(input).asJsonObject
         require(root.field("schema_version") == "1")
         return buildString {

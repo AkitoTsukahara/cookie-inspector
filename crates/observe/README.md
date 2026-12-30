@@ -22,5 +22,24 @@ The experimental `observe_cdp` helper accepts an individual Chromium Network
 event from a caller-controlled collector. Only use isolated test contexts.
 Discard raw events immediately. Never log the input or enable trace recording.
 An empty list of blocked cookies provides no evidence of acceptance.
-This prototype has fixture coverage only. It does not connect to a browser
-or correlate cookies by name.
+
+Use `observe_cdp_json` for a serialized event up to 1 MiB. For correlation,
+call `observe_cdp_scoped` with a bounded decoded event, the expected request ID,
+one optional independently verified key per entry in wire order, and a sequence
+number. Confirm the request and redirect hop before binding. Pass `None` for
+uncertain entries, including unknown partition state. The adapter checks the
+name, domain, host-only flag, path and partition against Chromium metadata.
+Use `cdp_partition` for a confirmed top-level site and cross-site ancestor flag.
+Missing or opaque metadata leaves the key unresolved. A request ID mismatch
+rejects the event. The adapter opens no browser connection.
+
+Run `cargo run -p cookie-inspector-observe --example lifecycle` from the
+workspace to compare login, renewal and logout with missing, reversed and
+wrong-path events. `cookie_inspector_report::lifecycle_json` lists unresolved
+browser observations separately. A deletion instruction alone cannot establish
+removal from storage or revocation on the server.
+
+A response allows 256 fields, 16 KiB each and 1 MiB total. A count or total
+overflow returns one error for the batch. A field overflow fails that row.
+CDP events allow 256 entries and 64 reasons per entry. Discard raw data even
+when conversion fails.

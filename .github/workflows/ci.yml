@@ -15,6 +15,7 @@ jobs:
       - run: cargo +stable clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo +stable build --locked -p cookie-inspector-core
       - run: cargo +stable test --workspace --locked
+      - run: cargo +stable run --locked -p cookie-inspector-observe --example lifecycle
   wasm:
     runs-on: ubuntu-latest
     steps:
@@ -38,3 +39,17 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - run: ./gradlew --no-daemon test buildPlugin
         working-directory: ide
+  sarif:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: cargo build --locked -p cookie-inspector-cli
+      - run: python -m pip install jsonschema==4.25.1 sarif-tools==3.0.5
+      - run: curl --fail --silent --show-error --location --retry 3 https://json.schemastore.org/sarif-2.1.0.json -o target/sarif-schema.json
+      - run: python scripts/check-sarif.py target/sarif-schema.json

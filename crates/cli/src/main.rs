@@ -1,9 +1,9 @@
-use cookie_inspector_core::Severity;
+use cookie_inspector_core::{MAX_INPUT_BYTES, Severity};
 use cookie_inspector_engine::{Batch, Error, ResponseUrl, Result, validate};
 use cookie_inspector_report::{comparison_json, comparison_text, policy_draft};
 use std::{
     env, fs,
-    io::{self, BufRead, BufReader, Write},
+    io::{self, Read, Write},
     process::ExitCode,
     time::Duration,
 };
@@ -19,6 +19,7 @@ inspect options:
   --now UNIX_SECONDS        Reference time for expiry checks
   --fail-on LEVEL           info, low, medium, high or critical
   --fail-on-unknown         Fail on unresolved general checks
+  --evidence KIND           static or issued (defaults to issued with URL)
   --url URL                 Supply response context without making a request
   --fetch URL               GET one response without following redirects
   --saved                   Read a metadata snapshot instead of header fields
@@ -36,6 +37,7 @@ struct Args {
     policy: Option<String>,
     format: Option<String>,
     now: Option<i64>,
+    evidence: Option<String>,
     fail: Option<Severity>,
     unknown: bool,
 }
@@ -50,6 +52,7 @@ impl Args {
                     a.url = Some(val()?);
                     a.fetch = k == "--fetch";
                 }
+                "--evidence" if a.evidence.is_none() => a.evidence = Some(val()?),
                 "--scope" => a.scope = Some(val()?),
                 "--policy" => a.policy = Some(val()?),
                 "--format" => a.format = Some(val()?),
@@ -74,18 +77,23 @@ impl Args {
         Ok(a)
     }
 
-    fn read(&self) -> Result<Batch> {
+    fn read(&self) -> Result<(Batch, Vec<usize>)> {
         if self.saved {
             if self.files.len() != 1
                 || self.url.is_some()
                 || self.scope.is_some()
                 || self.now.is_some()
+                || self.evidence.is_some()
             {
                 return Err(Error::Usage);
             }
-            return load(&self.files[0]);
+            return Ok((load(&self.files[0])?, vec![]));
         }
         if self.files.len() > 1 || self.fetch && !self.files.is_empty() {
+            return Err(Error::Usage);
+        }
+        let issued = cookie_inspector_engine::issued(self.evidence.as_deref(), self.url.is_some())?;
+        if self.fetch && !issued {
             return Err(Error::Usage);
         }
         let parsed = self.url.as_deref().map(ResponseUrl::parse).transpose()?;
@@ -93,7 +101,7 @@ impl Args {
             parsed.as_ref(),
             self.scope.as_deref().unwrap_or("default"),
             self.now,
-            self.url.is_some(),
+            issued,
         )?;
         let path = parsed.as_ref().map(ResponseUrl::path);
         if self.fetch {
@@ -109,34 +117,46 @@ impl Args {
                 .get(parsed.as_ref().ok_or(Error::Usage)?.as_str())
                 .call()
                 .map_err(|_| Error::Fetch)?;
+            let mut bytes = 0;
             for h in response.headers().get_all("set-cookie") {
+                bytes += h.as_bytes().len();
+                if bytes > MAX_INPUT_BYTES {
+                    return Err(Error::Input);
+                }
                 batch.add_field(
                     std::str::from_utf8(h.as_bytes()).map_err(|_| Error::Input)?,
                     path,
                 )?;
             }
-        } else {
-            let reader: Box<dyn BufRead> = match self.files.first().map(String::as_str) {
-                None | Some("-") => Box::new(io::stdin().lock()),
-                Some(file) => Box::new(BufReader::new(
-                    fs::File::open(file).map_err(|_| Error::Input)?,
-                )),
-            };
-            for line in reader.lines() {
-                let line = line.map_err(|_| Error::Input)?;
-                if !line.trim().is_empty() {
-                    batch.add_field(&line, path)?;
-                }
-            }
-            if batch.cookies.is_empty() {
-                return Err(Error::Input);
-            }
+            return Ok((batch, vec![]));
         }
-        Ok(batch)
+        let input = match self.files.first().map(String::as_str) {
+            None | Some("-") => read_limited(io::stdin().lock(), Error::Input)?,
+            Some(file) => read_file(file, Error::Input)?,
+        };
+        let lines = batch.add_input(&input, path)?;
+        Ok((batch, lines))
     }
 }
+
+fn read_limited(reader: impl Read, error: Error) -> Result<String> {
+    let mut text = String::new();
+    reader
+        .take(MAX_INPUT_BYTES as u64 + 1)
+        .read_to_string(&mut text)
+        .map_err(|_| error)?;
+    if text.len() > MAX_INPUT_BYTES {
+        return Err(error);
+    }
+    Ok(text)
+}
+
+fn read_file(path: &str, error: Error) -> Result<String> {
+    read_limited(fs::File::open(path).map_err(|_| error)?, error)
+}
+
 fn load(path: &str) -> Result<Batch> {
-    Batch::load(&fs::read_to_string(path).map_err(|_| Error::Snapshot)?)
+    Batch::load(&read_file(path, Error::Snapshot)?)
 }
 
 fn run() -> Result<(String, bool)> {
@@ -154,14 +174,14 @@ fn run() -> Result<(String, bool)> {
         if args.next().is_some() {
             return Err(Error::Usage);
         }
-        validate(&fs::read_to_string(file).map_err(|_| Error::Policy)?)?;
+        validate(&read_file(&file, Error::Policy)?)?;
         return Ok(("valid policy".into(), false));
     }
     let a = Args::parse(args)?;
     let settings = a
         .policy
         .as_ref()
-        .map(|p| validate(&fs::read_to_string(p).map_err(|_| Error::Policy)?))
+        .map(|p| validate(&read_file(p, Error::Policy)?))
         .transpose()?;
     let format = a.format.as_deref().unwrap_or("text");
     if cmd == "diff" {
@@ -169,6 +189,7 @@ fn run() -> Result<(String, bool)> {
             || a.url.is_some()
             || a.scope.is_some()
             || a.now.is_some()
+            || a.evidence.is_some()
             || a.saved
             || a.fail.is_some()
             || a.unknown
@@ -188,15 +209,25 @@ fn run() -> Result<(String, bool)> {
     if cmd != "inspect" || !matches!(format, "text" | "json" | "sarif" | "snapshot" | "draft") {
         return Err(Error::Usage);
     }
-    let mut batch = a.read()?;
+    let (mut batch, lines) = a.read()?;
     if let Some(settings) = settings.as_ref() {
         batch.policy_version = Some(settings.policy.version);
     }
     let result = batch.evaluate(settings.as_ref())?;
     let output = match format {
         "json" => result.json().to_string(),
-        "sarif" => result.sarif().to_string(),
-        "snapshot" => serde_json::to_string(&batch).map_err(|_| Error::Snapshot)?,
+        "sarif" => match a.files.first().filter(|file| !a.saved && *file != "-") {
+            Some(file) => result.sarif_for_file(file, &lines),
+            None => result.sarif(),
+        }
+        .to_string(),
+        "snapshot" => {
+            let data = serde_json::to_string(&batch).map_err(|_| Error::Snapshot)?;
+            if data.len() >= MAX_INPUT_BYTES {
+                return Err(Error::Snapshot);
+            }
+            data
+        }
         "draft" => policy_draft(&result.inventory),
         _ => result.text(),
     };

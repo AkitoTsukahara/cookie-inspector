@@ -1,4 +1,5 @@
 //! One local request per file. Never echo source text, header values or names.
+use cookie_inspector_core::{MAX_FIELD_BYTES, MAX_FIELDS, MAX_INPUT_BYTES};
 use cookie_inspector_engine::{Batch, validate};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -12,6 +13,10 @@ struct Request {
 }
 
 fn evaluate(request: Request) -> Option<Value> {
+    if request.fields.len() > MAX_FIELDS || request.fields.iter().any(|s| s.len() > MAX_FIELD_BYTES)
+    {
+        return Some(json!({"error":"input_limit"}));
+    }
     let policy = match request.policy.as_deref().map(validate).transpose() {
         Ok(p) => p,
         Err(_) => return Some(json!({"error":"invalid_policy"})),
@@ -47,7 +52,12 @@ fn evaluate(request: Request) -> Option<Value> {
 
 fn main() {
     let mut input = Vec::new();
-    if io::stdin().take(1_048_577).read_to_end(&mut input).is_err() || input.len() > 1_048_576 {
+    if io::stdin()
+        .take(MAX_INPUT_BYTES as u64 + 1)
+        .read_to_end(&mut input)
+        .is_err()
+        || input.len() > MAX_INPUT_BYTES
+    {
         std::process::exit(2);
     }
     let Some(result) = serde_json::from_slice(&input).ok().and_then(evaluate) else {

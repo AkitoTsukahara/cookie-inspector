@@ -43,3 +43,9 @@ helper gives an UNKNOWN warning. No network connection is used at runtime.
 The inspection underlines only the header name because IDEA exports the
 highlighted text. Other IDE inspections may include literal values in their
 own reports. Review the entire export before sharing it.
+
+Inspection skips source files over 262,144 UTF-16 code units. For eligible
+files, exceeding 256 extracted fields, 16 KiB per field or 1 MiB for the
+UTF-8 bridge request (including JSON and policy) produces UNKNOWN. Exported
+Cookie Inspector highlights cover only the header name. Other inspections
+can export source text, so review the entire export before sharing.

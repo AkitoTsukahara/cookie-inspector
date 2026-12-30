@@ -146,3 +146,13 @@ fn deletion_of_another_known_scope_is_not_a_mismatch() {
     events[2] = event(Logout, 3, "session=; Path=/other; Max-Age=0");
     assert_eq!(inspect(&events), [Issued, LogoutDeletionUnobserved]);
 }
+
+#[test]
+fn unrelated_missing_order_cannot_invalidate_the_target_flow() {
+    let mut events = flow();
+    let expected = inspect(&events);
+    let mut unrelated = event(LifecycleStage::Logout, 4, "other=x; Path=/");
+    unrelated.observation.sequence = None;
+    events.insert(1, unrelated);
+    assert_eq!(inspect(&events), expected);
+}

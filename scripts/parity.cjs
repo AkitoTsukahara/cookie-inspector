@@ -26,6 +26,52 @@ const contract = require('../fixtures/contract.json');
 const dir = mkdtempSync(join(tmpdir(), 'cookie-fixture-'));
 try {
   const policyPath = join(dir, 'policy.toml');
+  const {inspectWithOptions} = require('../target/js/cookie_inspector_wasm.js');
+  const {spawnSync} = require('node:child_process');
+  const timed = 'sid=fixture-secret; HttpOnly; SameSite=Lax; Expires=Thu, 01 Jan 1970 00:00:10 GMT';
+  const config = "version=1\n[[suppress]]\nrule='secure-missing'\ncookie='sid'\nreason='fixture-secret'\nexpires='1970-01-02'";
+  writeFileSync(policyPath,config);
+  assert.equal(inspect(timed,url),inspectWithOptions(timed,url));
+  for (const evidence of ['static','issued']) {
+    for (const [now,deletion,status] of [[undefined,null,'time_unknown'],[0,false,'active'],[10,true,'active'],[86400,true,'expired']]) {
+      const args = ['inspect','--format','json','--url',url,'--policy',policyPath,'--evidence',evidence];
+      if (now !== undefined) args.push('--now',String(now));
+      const native = execFileSync('target/debug/cookie-inspector',args,{input:timed,encoding:'utf8'});
+      const js = inspectWithOptions(timed,url,config,now,evidence);
+      assert(!(native+js).includes('fixture-secret'));
+      const result = JSON.parse(js);
+      assert.deepEqual(result,JSON.parse(native));
+      assert.equal(result.evidence,evidence);
+      assert.equal(result.cookies[0].metadata.is_deletion,deletion);
+      assert.equal(result.findings.find(f=>f.rule==='secure-missing')?.exception_status,status);
+    }
+  }
+  for (const time of [NaN, Infinity, 1.5, 2**53]) assert.throws(()=>inspectWithOptions(timed,url,config,time));
+  assert.throws(()=>inspectWithOptions(timed,url,config,0,'stored'));
+  const file = join(dir,'limits.txt');
+  const line = 'sid=fixture-secret; Secure; HttpOnly; SameSite=Lax';
+  for (const boundary of [
+    'sid=fixture-secret'+'é'.repeat((16384-18)/2),
+    Array(256).fill(line).join('\n'),
+    line.padEnd(16383)+'\n'+(' '.repeat(16383)+'\n').repeat(63),
+  ]) {
+    for (const extra of ['',boundary.includes('\n')?'\n'+line:'x']) {
+      const data = boundary+extra;
+      writeFileSync(file,data);
+      const cli = spawnSync('target/debug/cookie-inspector',['inspect',file,'--format','json'],
+        {encoding:'utf8',maxBuffer:4194304});
+      assert(!(cli.stdout+cli.stderr).includes('fixture-secret'));
+      assert.equal(cli.status,extra?2:0);
+      if (extra) assert.throws(()=>inspect(data),e=>!String(e).includes('fixture-secret'));
+      else assert.deepEqual(JSON.parse(inspect(data)),JSON.parse(cli.stdout));
+    }
+  }
+  const invalid = line+'\nAuthorization: Bearer fixture-secret\0';
+  assert.throws(()=>inspect(invalid),e=>!String(e).includes('fixture-secret'));
+  const failure = spawnSync('target/debug/cookie-inspector',['inspect','--format','snapshot'],{encoding:'utf8',input:invalid});
+  assert.equal(failure.status,2);
+  assert.equal(failure.stdout,'');
+  assert(!failure.stderr.includes('fixture-secret'));
   writeFileSync(policyPath, contract.policy);
   const snapshots = contract.cases.map(({field, rules, deletion}, index) => {
     const cli = (options) => execFileSync('target/debug/cookie-inspector',

@@ -98,8 +98,11 @@ pub struct Settings {
     pub(crate) suppress: Vec<Suppression>,
 }
 pub fn validate(input: &str) -> Result<Settings> {
+    if input.len() > MAX_INPUT_BYTES {
+        return Err(Error::Policy);
+    }
     let mut c: Config = toml::from_str(input).map_err(|_| Error::Policy)?;
-    if c.version == 0 {
+    if c.version == 0 || c.cookie.len() > MAX_FIELDS || c.suppress.len() > MAX_FIELDS {
         return Err(Error::Policy);
     }
     let mode = match c.default_mode.as_deref().unwrap_or("report-only") {

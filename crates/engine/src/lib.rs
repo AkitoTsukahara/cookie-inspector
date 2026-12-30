@@ -36,6 +36,9 @@ pub struct ResponseUrl {
 
 impl ResponseUrl {
     pub fn parse(input: &str) -> Result<Self> {
+        if input.len() > MAX_FIELD_BYTES {
+            return Err(Error::Input);
+        }
         let (protocol, rest) = input.split_once("://").ok_or(Error::Input)?;
         let authority = rest.split('/').next().unwrap_or_default();
         if !matches!(protocol.to_ascii_lowercase().as_str(), "http" | "https")
@@ -111,6 +114,9 @@ impl Batch {
     }
 
     pub fn add_field(&mut self, line: &str, path: Option<&str>) -> Result<()> {
+        if line.len() > MAX_FIELD_BYTES || self.cookies.len() >= MAX_FIELDS {
+            return Err(Error::Input);
+        }
         let value = if line
             .get(..11)
             .is_some_and(|s| s.eq_ignore_ascii_case("set-cookie:"))
@@ -137,10 +143,35 @@ impl Batch {
         Ok(())
     }
 
+    /// Physical lines are transient. Never serialize the input or its file name.
+    pub fn add_input(&mut self, input: &str, path: Option<&str>) -> Result<Vec<usize>> {
+        if input.len() > MAX_INPUT_BYTES {
+            return Err(Error::Input);
+        }
+        let mut lines = Vec::new();
+        for (i, line) in input.lines().enumerate() {
+            if line.len() > MAX_FIELD_BYTES {
+                return Err(Error::Input);
+            }
+            if !line.trim().is_empty() {
+                self.add_field(line, path)?;
+                lines.push(i + 1);
+            }
+        }
+        if lines.is_empty() {
+            return Err(Error::Input);
+        }
+        Ok(lines)
+    }
+
     pub fn load(s: &str) -> Result<Self> {
+        if s.len() > MAX_INPUT_BYTES {
+            return Err(Error::Snapshot);
+        }
         let batch: Self = serde_json::from_str(s).map_err(|_| Error::Snapshot)?;
         let host = batch.origin.as_ref().map(|origin| origin.host.as_str());
         if batch.schema_version != SCHEMA_VERSION
+            || batch.cookies.len() > MAX_FIELDS
             || batch
                 .cookies
                 .iter()
@@ -260,16 +291,35 @@ pub struct Analysis {
 }
 
 pub fn inspect(input: &str, url: Option<&str>, policy: Option<&str>) -> Result<String> {
+    inspect_with_options(input, url, policy, None, None)
+}
+
+/// The default preserves the original URL-based evidence convention.
+pub fn issued(evidence: Option<&str>, has_url: bool) -> Result<bool> {
+    match evidence {
+        None => Ok(has_url),
+        Some("static") => Ok(false),
+        Some("issued") => Ok(true),
+        _ => Err(Error::Usage),
+    }
+}
+
+pub fn inspect_with_options(
+    input: &str,
+    url: Option<&str>,
+    policy: Option<&str>,
+    now: Option<i64>,
+    evidence: Option<&str>,
+) -> Result<String> {
     let settings = policy.map(validate).transpose()?;
     let parsed = url.map(ResponseUrl::parse).transpose()?;
-    let mut batch = Batch::from_url(parsed.as_ref(), "default", None, url.is_some())?;
-    let path = parsed.as_ref().map(ResponseUrl::path);
-    for line in input.lines().filter(|s| !s.trim().is_empty()) {
-        batch.add_field(line, path)?;
-    }
-    if batch.cookies.is_empty() {
-        return Err(Error::Input);
-    }
+    let mut batch = Batch::from_url(
+        parsed.as_ref(),
+        "default",
+        now,
+        issued(evidence, url.is_some())?,
+    )?;
+    batch.add_input(input, parsed.as_ref().map(ResponseUrl::path))?;
     Ok(batch.evaluate(settings.as_ref())?.json().to_string())
 }
 
