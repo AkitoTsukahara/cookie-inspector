@@ -1,5 +1,7 @@
 # リリース候補の検証・配布手順
 
+[第四段階の経路別判定と復旧演習](RELEASE-DECISION.md) · [Apple Silicon 実機検証 #109](https://github.com/AkitoTsukahara/cookie-inspector/issues/109)
+
 対象は 0.1.0 の開発版。リリースタグ、署名、公開は未実施。Cargo workspace をバージョンの基準とし、Gradle と非公開の npm パッケージも同じ版にする。スキーマ番号と利用者のポリシー版は別に管理する。
 
 ## 再現手順

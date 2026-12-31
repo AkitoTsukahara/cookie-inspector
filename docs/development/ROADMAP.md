@@ -1,5 +1,7 @@
 # 開発ロードマップ
 
+[第四段階の経路別判定と復旧演習](RELEASE-DECISION.md) · [Apple Silicon 実機検証 #109](https://github.com/AkitoTsukahara/cookie-inspector/issues/109)
+
 ## 第四段階　初回公開に向けた検証と配布判断
 
 [親 Issue #87](https://github.com/AkitoTsukahara/cookie-inspector/issues/87) で17件を管理する。[実装全体のレビュー](../research/12-public-release-review.md) に再現手順、結果、未確認事項をまとめた。

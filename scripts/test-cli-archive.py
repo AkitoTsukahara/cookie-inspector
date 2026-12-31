@@ -11,7 +11,7 @@ import sys
 import tempfile
 from threading import Thread
 import zipfile
-from notices import checksum, host, notices, output, sha
+from notices import guide as packaged_guide, checksum, host, notices, output, sha
 from quickstarts import quickstarts
 
 name = "cookie-inspector.exe" if os.name == "nt" else "cookie-inspector"
@@ -24,8 +24,8 @@ subprocess.run(["cargo", "build", "--locked", "--release", "-p", "cookie-inspect
 files = notices("cookie-inspector-cli", target)
 files["INSTALL.md"] = Path("docs/CLI-ARCHIVE.md").read_bytes()
 files[name] = (Path("target/release") / name).read_bytes()
-for guide in ["README.md", "QUICKSTART.md", "crates/cli/README.md"]:
-    files["CLI.md" if guide.startswith("crates") else guide] = Path(guide).read_bytes()
+for guide in ["README.md", "QUICKSTART.md", "UPGRADING.md", "crates/cli/README.md"]:
+    files["CLI.md" if guide.startswith("crates") else guide] = packaged_guide(guide)
 with tempfile.TemporaryDirectory(dir=out) as staging:
     staged = Path(staging) / archive.name
     with zipfile.ZipFile(staged, "w", zipfile.ZIP_DEFLATED) as z:

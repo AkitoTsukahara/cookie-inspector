@@ -48,9 +48,9 @@ crates.io には未公開です。Rust stable と Git を用意し、利用す�
 
 ```toml
 [dependencies]
-cookie-inspector-core = { git = "https://github.com/AkitoTsukahara/cookie-inspector.git", rev = "b39c7d75ba4eed530c9061c961a7ab3779b9183d" }
+cookie-inspector-core = { git = "https://github.com/AkitoTsukahara/cookie-inspector.git", rev = "da18b06270f8aa1a6655798ce4b21747b089d2fa" }
 # JSON・テキスト出力を使う場合
-cookie-inspector-report = { git = "https://github.com/AkitoTsukahara/cookie-inspector.git", rev = "b39c7d75ba4eed530c9061c961a7ab3779b9183d" }
+cookie-inspector-report = { git = "https://github.com/AkitoTsukahara/cookie-inspector.git", rev = "da18b06270f8aa1a6655798ce4b21747b089d2fa" }
 ```
 
 ## Set-Cookie を解析する
@@ -74,7 +74,7 @@ assert_eq!(cookie.key.unwrap().path.as_str(), "/account");
 
 削除指示の発行を確認できても、ブラウザに残っている Cookie が実際に削除されたかどうかは別途観測が必要です。
 
-このリポジトリの現行コードで HTTP 応答を直接扱う場合は、[観測から診断・集計までの Rust 例](examples/response.rs) を参照してください。上の Git 固定版に含まれない API を使うため、各 crate は同じリビジョンを指定します。
+このリポジトリの現行コードで HTTP 応答を直接扱う場合は、[観測から診断・集計までの Rust 例](examples/response.rs) を参照してください。依存間の型を一致させるため、各 crate は同じリビジョンを指定します。
 
 ## 用途別のポリシーを評価する
 
@@ -122,3 +122,5 @@ CLI の `diff` は既定で報告のみを行います。[CI 向けオプショ�
 開発プレビューです。ブラウザでの検証範囲は Chromium のローカルテストに限られます。静的解析や発行の観測だけでは保存・送信は判断できません。Cookie 名、ドメイン、パスにも機密情報が含まれる場合があります。出力を共有する前に確認してください。
 
 脆弱性の疑いは [非公開の報告手順](SECURITY.md) に従ってください。実際の Cookie 値や認証情報は添付しないでください。
+
+[導入・更新・復旧と変更履歴](UPGRADING.md)

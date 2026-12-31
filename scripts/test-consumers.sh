@@ -19,7 +19,7 @@ for target in node web; do
   wasm-bindgen --target "$mode" --out-name index --out-dir "$work/pkg/$target" "$wasm"
 done
 echo '{"type":"module"}' > "$work/pkg/web/package.json"
-cp crates/wasm/package.json crates/wasm/README.md "$work/pkg/"
+cp crates/wasm/package.json "$work/pkg/"
 python3 scripts/notices.py "$work/pkg"
 cd "$work/consumer"
 cli="$root/target/release/cookie-inspector"
@@ -52,6 +52,14 @@ if (JSON.parse(result).evidence !== 'static' || result.includes('fixture-secret'
 JS
 tsc --strict --target es2022 --module node16 test.ts web.mts
 node test.js
+python3 - "$root/UPGRADING.md" <<'END'
+from pathlib import Path
+import re, sys
+Path("example.cjs").write_text(re.search(r'```js\n(.*?)```', Path(sys.argv[1]).read_text(), re.S)[1])
+END
+node example.cjs
+npm ci --offline --ignore-scripts --no-audit --no-fund
+node example.cjs
 node --input-type=module <<'JS'
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
