@@ -71,6 +71,20 @@ def notices(crate, target, jars=None):
             "LICENSE": (ROOT / "LICENSE").read_bytes(), "THIRD_PARTY.md": (ROOT / "THIRD_PARTY.md").read_bytes(),
             "MPL-2.0": (ROOT / "licenses/MPL-2.0").read_bytes()}
 
+def guide(source):
+    """Resolve checkout-relative links from outside the source tree."""
+    path = ROOT / source
+    revision = output("git", "rev-parse", "HEAD")
+    def link(match):
+        href = match[1]
+        if href.startswith(("https://", "#")):
+            return match[0]
+        name, sep, anchor = href.partition("#")
+        target = (path.parent / name).resolve(strict=True).relative_to(ROOT).as_posix()
+        return f"](https://github.com/AkitoTsukahara/cookie-inspector/blob/{revision}/{target}{sep}{anchor})"
+    return re.sub(r"\]\(([^)]+)\)", link, path.read_text(encoding="utf-8")).encode()
+
+
 def host():
     return output("rustc", "--print", "host-tuple")
 
@@ -81,5 +95,7 @@ def checksum(archive):
     return path
 
 if __name__ == "__main__":
+    (Path(sys.argv[1]) / "README.md").write_bytes(guide("crates/wasm/README.md"))
+    (Path(sys.argv[1]) / "UPGRADING.md").write_bytes(guide("UPGRADING.md"))
     for file, data in notices("cookie-inspector-wasm", "wasm32-unknown-unknown").items():
         (Path(sys.argv[1]) / file).write_bytes(data)

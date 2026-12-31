@@ -18,6 +18,7 @@ jobs:
       - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
       - run: python3 scripts/check-versions.py
       - run: python3 scripts/check-contracts.py
+      - run: python3 scripts/check-guides.py
       - run: python3 scripts/check-rules.py
       - run: cargo +stable fmt --all -- --check
       - run: cargo +stable clippy --workspace --all-targets --locked -- -D warnings
@@ -31,7 +32,7 @@ jobs:
       - run: rustup toolchain install 1.100.0 --profile minimal
       - run: cargo +1.100.0 check --locked --workspace --all-targets
       - run: cargo +stable fetch --locked
-      - run: python3 scripts/test-crates.py
+      - run: python3 scripts/rehearse.py crates
       - run: cargo +stable install --debug --locked cargo-deny --version 0.22.3
       - run: cargo +stable deny --locked check advisories licenses sources
       - run: cargo +stable deny --manifest-path fuzz/Cargo.toml --locked check advisories licenses sources
@@ -51,7 +52,7 @@ jobs:
       - run: rustup component add rust-docs
       - run: npm ci --prefix scripts --ignore-scripts
       - run: scripts/node_modules/.bin/playwright-core install --with-deps chromium --only-shell
-      - run: scripts/test-consumers.sh
+      - run: python3 scripts/rehearse.py npm
   ide-host:
     strategy:
       fail-fast: false
@@ -72,8 +73,8 @@ jobs:
         working-directory: ide
         shell: bash
       - run: rustup component add rust-docs
-      - run: python scripts/check-plugin.py
-      - run: python scripts/test-cli-install.py
+      - run: python scripts/rehearse.py ide
+      - run: python scripts/rehearse.py cli
   intellij:
     if: always()
     needs: ide-host
