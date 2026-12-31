@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "target": {"name":"sid","domain":"app.example.org","host_only":true,"path":"/","partition":"Unpartitioned"},
+  "purpose": "session",
+  "coverage": "complete",
+  "events": [
+    {"sequence":1,"stage":"login","key":"target","evidence":{"issued":{"operation":"issue","attributes":{"secure":true,"http_only":true,"same_site":"strict"}}}},
+    {"sequence":2,"stage":"refresh","key":"target","evidence":{"issued":{"operation":"issue","attributes":{"secure":true,"http_only":true,"same_site":"absent","max_age_seconds":900}}}},
+    {"sequence":3,"stage":"refresh","key":"target","evidence":{"stored":{"browser":"Chromium","version":"test","outcome":{"blocked":["InvalidPrefix","FutureCode"]}}}},
+    {"sequence":4,"stage":"refresh","key":"target","evidence":{"sent":{"browser":"Chromium","version":"test","outcome":{"excluded":["SameSite"]}}}},
+    {"sequence":5,"stage":"logout","key":"target","evidence":{"issued":{"operation":"delete"}}}
+  ]
+}

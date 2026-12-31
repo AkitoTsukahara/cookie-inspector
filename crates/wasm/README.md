@@ -49,3 +49,13 @@ The JSON `claim` can be `static`, `observed` or `predicted`. A URL paired with
 `static` supplies context only. A missing time leaves expiry-based deletion
 unknown. See [the CLI report guide](../cli/README.md#interpreting-time-and-evidence)
 for policy and migration details.
+
+Use `lifecycle(input)` with one [versioned flow](../../docs/LIFECYCLE.md).
+It accepts and returns JSON strings, just like the CLI.
+
+```js
+const { lifecycle } = require('./target/js/cookie_inspector_wasm.js');
+const input = require('node:fs').readFileSync('fixtures/lifecycle.json', 'utf8');
+const report = JSON.parse(lifecycle(input));
+console.log(report.records.map(record => record.kind));
+```

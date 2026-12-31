@@ -122,3 +122,85 @@ fn unresolved_keys_are_not_joined_by_name() {
         [Change::Unknown(ReasonCode::KeyIncomplete)]
     );
 }
+
+#[test]
+fn explicit_migrations_never_infer_identity() {
+    let left = issued("__Host-sid=x; Secure; Path=/", 1);
+    let right = issued("sid=x; Domain=example.org; Path=/", 1);
+    let mut before = inventory();
+    let mut after = inventory();
+    before.record(&left, None, &[]);
+    after.record(&right, None, &[]);
+    let pair = (left.key.clone().unwrap(), right.key.clone().unwrap());
+    assert!(!changes(&before.compare(&after)).contains(&Change::Weakened));
+    for (a, b, keys, direction) in [
+        (&before, &after, pair.clone(), Change::Weakened),
+        (
+            &after,
+            &before,
+            (pair.1.clone(), pair.0.clone()),
+            Change::Strengthened,
+        ),
+    ] {
+        let comparison = a.compare_mapped(b, &[keys]).unwrap();
+        let subjects: Vec<_> = comparison
+            .changes
+            .values()
+            .flatten()
+            .filter(|d| d.change == direction)
+            .map(|d| d.subject.unwrap())
+            .collect();
+        assert_eq!(subjects, ["domain", "host_only", "prefix"]);
+    }
+    assert!(
+        before
+            .compare_mapped(&after, &[pair.clone(), pair.clone()])
+            .is_err()
+    );
+    for other in [
+        "__Host-sid=x; Path=/other",
+        "__Host-sid=x; Partitioned; Path=/",
+    ] {
+        let mut different = inventory();
+        let item = issued(other, 1);
+        different.record(&item, None, &[]);
+        assert!(!changes(&before.compare(&different)).contains(&Change::Weakened));
+        assert!(
+            before
+                .compare_mapped(&different, &[(pair.0.clone(), item.key.unwrap())])
+                .is_err()
+        );
+    }
+    after.record(&right, None, &[]);
+    assert!(before.compare_mapped(&after, &[pair]).is_err());
+}
+
+#[test]
+fn attribute_ordering_is_bidirectional() {
+    for (old, new, subject) in [
+        ("id=x; Max-Age=10", "id=x; Max-Age=20", "lifetime"),
+        ("id=x", "id=x; Max-Age=20", "lifetime"),
+        (
+            "id=x",
+            "id=x; Expires=Wed, 09 Jun 2032 10:18:14 GMT",
+            "lifetime",
+        ),
+        ("id=x; SameSite=Lax", "id=x", "same_site"),
+        ("id=x; SameSite=Strict", "id=x", "same_site"),
+    ] {
+        let mut a = inventory();
+        let mut b = inventory();
+        a.record(&issued(old, 1), None, &[]);
+        b.record(&issued(new, 1), None, &[]);
+        for (from, to, direction) in [(&a, &b, Change::Weakened), (&b, &a, Change::Strengthened)] {
+            let comparison = from.compare(to);
+            assert!(
+                comparison
+                    .changes
+                    .values()
+                    .flatten()
+                    .any(|d| d.change == direction && d.subject == Some(subject))
+            );
+        }
+    }
+}

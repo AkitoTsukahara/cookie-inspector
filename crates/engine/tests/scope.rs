@@ -177,3 +177,84 @@ fn only_explicit_policy_passes_resolve_violations() {
         }
     }
 }
+
+#[test]
+fn verified_repairs_require_live_comparable_fields() {
+    use cookie_inspector_core::Change;
+    use cookie_inspector_engine::compare;
+    let batch = |field: &str| {
+        let mut b = Batch::new(Some("https://app.example.org/"), "login", Some(0), true).unwrap();
+        b.add_input(field, Some("/")).unwrap();
+        b
+    };
+    let oversized = format!("id={}", "x".repeat(4096));
+    let large_attr = format!("id=x; Extension={}", "x".repeat(1025));
+    for (bad, good, rule) in [
+        (
+            "__Host-id=x; Secure",
+            "__Host-id=x; Secure; Path=/",
+            "prefix-host-violation",
+        ),
+        (
+            "__Secure-id=x",
+            "__Secure-id=x; Secure",
+            "prefix-secure-violation",
+        ),
+        (
+            "__Http-id=x; Secure",
+            "__Http-id=x; Secure; HttpOnly",
+            "prefix-http-violation",
+        ),
+        (
+            "id=x; Domain=app.example.org; Domain=app.example.org",
+            "id=x; Domain=app.example.org",
+            "domain-duplicate",
+        ),
+        (
+            "id=x; Domain=; Domain=app.example.org",
+            "id=x; Domain=app.example.org",
+            "domain-invalid",
+        ),
+        (
+            "id=x; Max-Age=34560001",
+            "id=x; Max-Age=34560000",
+            "lifetime-exceeds-cap",
+        ),
+        (
+            "id=x; Expires=bad",
+            "id=x; Expires=Wed, 09 Jun 2032 10:18:14 GMT",
+            "expires-unparseable",
+        ),
+        (&oversized, "id=x", "size-exceeds-limit"),
+        (&large_attr, "id=x", "attribute-too-long"),
+    ] {
+        let a = batch(bad);
+        let b = batch(good);
+        for (from, to, expected) in [
+            (&a, &b, Change::ResolvedViolation),
+            (&b, &a, Change::NewViolation),
+        ] {
+            let diff = compare(from, to, None).unwrap();
+            assert!(
+                diff.changes
+                    .values()
+                    .flatten()
+                    .any(|d| d.subject == Some(rule) && d.change == expected),
+                "{rule}"
+            );
+        }
+        let deletion = batch(&format!("{good}; Max-Age=0"));
+        let mut changed = batch(good);
+        changed.policy_version = Some(2);
+        for next in [&deletion, &changed] {
+            assert!(
+                !compare(&a, next, None)
+                    .unwrap()
+                    .changes
+                    .values()
+                    .flatten()
+                    .any(|d| d.change == Change::ResolvedViolation)
+            );
+        }
+    }
+}

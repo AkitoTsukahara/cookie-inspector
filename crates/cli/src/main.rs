@@ -1,5 +1,7 @@
-use cookie_inspector_core::{MAX_INPUT_BYTES, Severity};
-use cookie_inspector_engine::{Batch, Error, ResponseUrl, Result, validate};
+use cookie_inspector_core::{
+    Change, Comparison, FindingSource, MAX_INPUT_BYTES, Severity, Verdict,
+};
+use cookie_inspector_engine::{Analysis, Batch, Error, ResponseUrl, Result, validate};
 use cookie_inspector_report::{comparison_json, comparison_text, policy_draft};
 use std::{
     env, fs,
@@ -10,8 +12,15 @@ use std::{
 
 const HELP: &str =
     "cookie-inspector inspect [FILE|-] [--url URL | --fetch URL] [--saved] [--scope ID]
+cookie-inspector lifecycle [FLOW.json|-]
 cookie-inspector validate POLICY.toml
 cookie-inspector diff BEFORE.json AFTER.json [--format text|json] [--policy FILE]
+
+diff gates (opt in):
+  --fail-on-new-violation  New unsuppressed general violations
+  --fail-on-weakening      Weakened attributes
+  --fail-on-unknown        Unknown changes, blockers or missing observations
+  --fail-on-policy         Current unsuppressed policy violations (also inspect)
 
 inspect options:
   --policy FILE             Evaluate TOML policy (report only)
@@ -40,6 +49,9 @@ struct Args {
     evidence: Option<String>,
     fail: Option<Severity>,
     unknown: bool,
+    new_violation: bool,
+    weakening: bool,
+    fail_policy: bool,
 }
 
 impl Args {
@@ -58,6 +70,9 @@ impl Args {
                 "--format" => a.format = Some(val()?),
                 "--now" => a.now = Some(val()?.parse().map_err(|_| Error::Usage)?),
                 "--saved" => a.saved = true,
+                "--fail-on-new-violation" => a.new_violation = true,
+                "--fail-on-weakening" => a.weakening = true,
+                "--fail-on-policy" => a.fail_policy = true,
                 "--fail-on-unknown" => a.unknown = true,
                 "--fail-on" => {
                     a.fail = Some(match val()?.as_str() {
@@ -170,6 +185,57 @@ fn load(path: &str) -> Result<Batch> {
     Batch::load(&read_file(path, Error::Snapshot)?)
 }
 
+fn policy_violation(result: &Analysis) -> bool {
+    result.rows.iter().any(|r| {
+        !r.suppressed
+            && matches!(r.finding.source, FindingSource::Policy { .. })
+            && r.finding.verdict == Verdict::Violation
+    })
+}
+
+fn diff_failures(args: &Args, diff: &Comparison, current: &Analysis) -> Vec<&'static str> {
+    let mut reasons = vec![];
+    let mut unknown = !diff.blockers.is_empty();
+    let mut weakened = false;
+    let mut new_violation = false;
+    for (group, deltas) in &diff.changes {
+        for delta in deltas {
+            match delta.change {
+                Change::NewViolation => {
+                    new_violation |= current.rows.iter().any(|r| {
+                        !r.suppressed
+                            && r.finding.source == FindingSource::General
+                            && r.finding.verdict == Verdict::Violation
+                            && r.finding.key.as_ref() == Some(&group.key)
+                            && Some(r.finding.rule_id) == delta.subject
+                    })
+                }
+                Change::Weakened => weakened = true,
+                Change::Unknown(_) | Change::Unobserved => unknown = true,
+                _ => {}
+            }
+        }
+    }
+    if args.new_violation && new_violation {
+        reasons.push("new_violation")
+    }
+    if args.weakening && weakened {
+        reasons.push("weakened")
+    }
+    if args.fail_policy && policy_violation(current) {
+        reasons.push("policy_violation")
+    }
+    if args.unknown && unknown {
+        reasons.push("unknown")
+    }
+    reasons
+}
+
+fn gated_json(mut report: serde_json::Value, reasons: &[&str]) -> String {
+    report["ci"] = serde_json::json!({"failed":!reasons.is_empty(),"reasons":reasons});
+    report.to_string()
+}
+
 fn run() -> Result<(String, bool)> {
     let mut args = env::args_os()
         .skip(1)
@@ -180,6 +246,19 @@ fn run() -> Result<(String, bool)> {
     if matches!(cmd.as_str(), "--help" | "-h" | "help") {
         return Ok((HELP.into(), false));
     }
+    if cmd == "lifecycle" {
+        let file = args.next().unwrap_or_else(|| "-".into());
+        if args.next().is_some() || (file.starts_with('-') && file != "-") {
+            return Err(Error::Usage);
+        }
+        let input = if file == "-" {
+            String::from_utf8(read_bytes(io::stdin().lock(), Error::Snapshot)?)
+                .map_err(|_| Error::Snapshot)?
+        } else {
+            read_file(&file, Error::Snapshot)?
+        };
+        return Ok((cookie_inspector_engine::lifecycle(&input)?, false));
+    }
     if cmd == "validate" {
         let file = args.next().ok_or(Error::Usage)?;
         if args.next().is_some() {
@@ -189,6 +268,9 @@ fn run() -> Result<(String, bool)> {
         return Ok(("valid policy".into(), false));
     }
     let a = Args::parse(args)?;
+    if a.fail_policy && a.policy.is_none() || cmd != "diff" && (a.new_violation || a.weakening) {
+        return Err(Error::Usage);
+    }
     let settings = a
         .policy
         .as_ref()
@@ -203,19 +285,28 @@ fn run() -> Result<(String, bool)> {
             || a.evidence.is_some()
             || a.saved
             || a.fail.is_some()
-            || a.unknown
         {
             return Err(Error::Usage);
         }
         let old = load(&a.files[0])?;
         let new = load(&a.files[1])?;
         let diff = cookie_inspector_engine::compare(&old, &new, settings.as_ref())?;
+        let gated = a.unknown || a.new_violation || a.weakening || a.fail_policy;
+        let reasons = if gated {
+            diff_failures(&a, &diff, &new.evaluate(settings.as_ref())?)
+        } else {
+            vec![]
+        };
         let report = match format {
+            "json" if gated => gated_json(comparison_json(&diff), &reasons),
+            "text" if !reasons.is_empty() => {
+                format!("{}CI: {}", comparison_text(&diff), reasons.join(", "))
+            }
             "json" => comparison_json(&diff).to_string(),
             "text" => comparison_text(&diff),
             _ => return Err(Error::Usage),
         };
-        return Ok((report, false));
+        return Ok((report, !reasons.is_empty()));
     }
     if cmd != "inspect" || !matches!(format, "text" | "json" | "sarif" | "snapshot" | "draft") {
         return Err(Error::Usage);
@@ -228,7 +319,18 @@ fn run() -> Result<(String, bool)> {
         return Err(Error::Input);
     }
     let result = batch.evaluate(settings.as_ref())?;
+    let mut failures = vec![];
+    if result.failed(a.fail, false) {
+        failures.push("threshold")
+    }
+    if result.failed(None, a.unknown) {
+        failures.push("unknown")
+    }
+    if a.fail_policy && policy_violation(&result) {
+        failures.push("policy_violation")
+    }
     let output = match format {
+        "json" if a.fail_policy => gated_json(result.json(), &failures),
         "json" => result.json().to_string(),
         "sarif" => match a.files.first().filter(|file| !a.saved && *file != "-") {
             Some(file) => result.sarif_for_file(file, &lines),
@@ -245,7 +347,7 @@ fn run() -> Result<(String, bool)> {
         "draft" => policy_draft(&result.inventory),
         _ => result.text(),
     };
-    Ok((output, result.failed(a.fail, a.unknown)))
+    Ok((output, !failures.is_empty()))
 }
 
 fn main() -> ExitCode {

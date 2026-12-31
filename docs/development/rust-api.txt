@@ -61,6 +61,7 @@ pub struct FlowRecord { pub index: Option<usize>, pub kind: FlowKind, }
 pub struct Group { pub key: CookieKey, pub purpose: Option<Purpose>, pub location: Option<Label>, pub source: Source, pub evidence: EvidenceLevel, }
 pub struct Inventory { pub scope: Label, pub policy_version: Option<u32>, pub entries: BTreeMap<Group, Entry>, pub unresolved: BTreeMap<Option<Label>, usize>, }
   pub fn compare(&self, next: &Self) -> Comparison
+  pub fn compare_mapped( &self, next: &Self, pairs: &[(CookieKey, CookieKey)], ) -> Result<Comparison, CoreError>
   pub fn new(scope: Label, policy_version: Option<u32>) -> Self
   pub fn record( &mut self, o: &Observation, purpose: Option<Purpose>, checks: &[(&'static str, Verdict)], )
 pub struct IssuedEvaluation { pub findings: Vec<Finding>, pub checks: Vec<(&'static str, Verdict)>, }
@@ -128,6 +129,7 @@ pub fn compare_json(before: &str, after: &str) -> Result<String>
 pub fn inspect( input: &str, url: Option<&str>, policy: Option<&str>, ) -> Result<String>
 pub fn inspect_with_options( input: &str, url: Option<&str>, policy: Option<&str>, now: Option<i64>, evidence: Option<&str>, ) -> Result<String>
 pub fn issued(evidence: Option<&str>, has_url: bool) -> Result<bool>
+pub fn lifecycle(input: &str) -> Result<String>
 pub fn parse_url(s: &str) -> Result<(Origin, String)>
 pub fn validate(input: &str) -> Result<Settings>
 pub fn validate_located(input: &str) -> Result<Settings, (usize, &'static str)>

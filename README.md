@@ -82,6 +82,8 @@ Rust の `Policy` に Cookie 名、Origin、用途、必要な属性を指定し
 
 ## ログインからログアウトまで追跡する
 
+リポジトリのルートで `cookie-inspector lifecycle fixtures/lifecycle.json` を実行すると、合成したフローで再発行・保存拒否・削除指示を確認できます。[入力形式と結果の見方](docs/LIFECYCLE.md) は Rust・CLI・Wasm で共通です。
+
 `inspect_lifecycle` に対象の Cookie キーと時系列の観測を渡すと、更新時の属性の弱体化や削除時のスコープ不一致を確認できます。観測が途中なら `Coverage::Partial` を指定します。削除指示だけではサーバー側のセッション無効化は確認できません。
 
 ## 観測結果を比較する
@@ -98,6 +100,8 @@ let after = Inventory::new(scope, Some(2));
 let report = comparison_json(&before.compare(&after));
 assert_eq!(report["blockers"][0], "policy_changed");
 ```
+
+CLI の `diff` は既定で報告のみを行います。[CI 向けオプション](crates/cli/README.md#ci-gates) で、新規違反、弱体化、ポリシー違反、判定不能を個別に指定できます。
 
 未観測の Cookie は削除済みとみなしません。違反の解消には同じルールで再評価した合格結果が必要です。[レポートとポリシー下書きの使い方](crates/report/README.md) も参照してください。
 

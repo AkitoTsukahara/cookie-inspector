@@ -86,7 +86,7 @@ exception has expired. Ambiguous policies return exit code 2 in either order.
 | Exit | Meaning |
 |---|---|
 | 0 | Report completed, including report-only policy findings |
-| 1 | Unsuppressed general violation at or above `--fail-on` or general UNKNOWN with `--fail-on-unknown` |
+| 1 | An opted-in condition matched (see [CI gates](#ci-gates)), including `inspect --fail-on` and `inspect --fail-on-unknown` |
 | 2 | Command, input, configuration, network or output error |
 
 ## Formats
@@ -153,3 +153,39 @@ and either a `severity` or `enabled = false`. A disabled rule contributes
 no checks. Suppression keeps the checks and excludes active matches from
 the failure threshold. Unknown IDs are invalid. The `suppressions` array
 reports deadline status separately from match counts in declaration order.
+
+## CI gates
+
+By default a valid report exits 0. Combine options to exit 1 when **any**
+selected condition is met. Errors still exit 2.
+
+| Option | Condition |
+| --- | --- |
+| `diff --fail-on-new-violation` | New unsuppressed general violation, including one on an added key |
+| `diff --fail-on-weakening` | Observed attribute weakening, independently of rule suppression |
+| `diff --fail-on-unknown` | Comparison blocker, unknown change or unobserved key |
+| `inspect` or `diff` with `--policy FILE --fail-on-policy` | Any current unsuppressed policy violation, including a continuing one |
+
+With a diff gate or `--fail-on-policy`, JSON includes `ci.failed` and
+`ci.reasons`. The changes still describe the underlying inventory, including
+suppressed violations. Unknown comparisons alone never constitute new
+violations. An explicitly supplied policy checks the current snapshot even
+when comparison is blocked.
+
+```sh
+printf '%s\n' 'sid=demo; Secure; HttpOnly; SameSite=Lax' |
+  cookie-inspector inspect --url https://example.org/ --format snapshot > before.json
+printf '%s\n' 'sid=demo; HttpOnly; SameSite=Lax' |
+  cookie-inspector inspect --url https://example.org/ --format snapshot > after.json
+# Exits 1, reporting new_violation and weakened
+cookie-inspector diff before.json after.json --format json \
+  --fail-on-new-violation --fail-on-weakening
+```
+
+## Lifecycle
+
+Run `cookie-inspector lifecycle fixtures/lifecycle.json` or pipe the same
+JSON to `cookie-inspector lifecycle -`. See the [input guide](../../docs/LIFECYCLE.md).
+The command reports observations as JSON and exits 0 for a valid flow,
+including an incomplete one. A deletion instruction does not establish
+browser removal or server-side revocation.

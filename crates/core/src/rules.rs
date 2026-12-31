@@ -66,8 +66,15 @@ pub fn evaluate_issued(
     let mut checks = Vec::new();
     if let Some(attrs) = cookie.metadata.attributes.as_deref() {
         check_flags(cookie, ctx, attrs, &mut findings, &mut checks);
-        check_scope(cookie, ctx, attrs, &mut findings, is_public_suffix);
-        check_limits(cookie, ctx, attrs, &mut findings);
+        check_scope(
+            cookie,
+            ctx,
+            attrs,
+            &mut findings,
+            &mut checks,
+            is_public_suffix,
+        );
+        check_limits(cookie, ctx, attrs, &mut findings, &mut checks);
     } else {
         findings.push(finding(
             cookie,
@@ -199,6 +206,7 @@ fn check_scope(
     ctx: &DiagnosisContext,
     attrs: &[Attribute],
     out: &mut Vec<Finding>,
+    checks: &mut Vec<(&'static str, Verdict)>,
     is_public_suffix: impl Fn(&str) -> Option<bool>,
 ) {
     let report = |id, verdict, fix| finding(cookie, id, verdict, fix);
@@ -226,11 +234,25 @@ fn check_scope(
             "Omit Domain unless sharing is required.",
         ));
     }
+    if domain.is_none() {
+        for id in [
+            "domain-mismatch",
+            "domain-broad",
+            "domain-public-suffix",
+            "domain-invalid",
+            "domain-duplicate",
+            "domain-present",
+        ] {
+            checks.push((id, Verdict::NotApplicable));
+        }
+    }
     if attrs.contains(&Attribute::Domain(None)) {
         out.push(issue(
             "domain-invalid",
             "Check for empty, malformed or non-ASCII Domain attributes.",
         ));
+    } else if domain.is_some() {
+        checks.push(("domain-invalid", Verdict::Ok));
     }
     if attrs
         .iter()
@@ -242,6 +264,8 @@ fn check_scope(
             "domain-duplicate",
             "Issue a single Domain attribute.",
         ));
+    } else if domain.is_some() {
+        checks.push(("domain-duplicate", Verdict::Ok));
     }
     if let Some(d) = domain {
         match (ctx.host, d) {
@@ -251,6 +275,12 @@ fn check_scope(
                 let exact = host == d;
                 let ip = host.parse::<std::net::IpAddr>().is_ok() || crate::ipv6_literal(&host);
                 let parent = !ip && host.strip_suffix(d).is_some_and(|s| s.ends_with('.'));
+                if exact || parent {
+                    checks.push(("domain-mismatch", Verdict::Ok));
+                }
+                if exact {
+                    checks.push(("domain-broad", Verdict::Ok));
+                }
                 if !exact && !parent {
                     out.push(predicted(issue(
                         "domain-mismatch",
@@ -273,7 +303,7 @@ fn check_scope(
                             Unknown(ReasonCode::PslUnavailable),
                             "Supply public suffix data.",
                         ))),
-                        Some(false) => {}
+                        Some(false) => checks.push(("domain-public-suffix", Verdict::Ok)),
                     }
                     if parent && suffix != Some(true) {
                         let mut f = issue("domain-broad", "Limit the domain to the issuing host.");
@@ -312,6 +342,8 @@ fn check_scope(
                 "prefix-case-mismatch",
                 "Use canonical prefix capitalization.",
             ));
+        } else if host || http || prefixed {
+            checks.push(("prefix-case-mismatch", Verdict::Ok));
         }
         if host || http || prefixed {
             let (id, fix) = if host {
@@ -338,6 +370,11 @@ fn check_scope(
                     },
                     fix,
                 ));
+            } else {
+                checks.push((id, Verdict::Ok));
+            }
+            if host && http && http_only && secure && ctx.scheme == Some(Scheme::Https) {
+                checks.push(("prefix-http-violation", Verdict::Ok));
             }
             if host && http && !http_only {
                 out.push(issue("prefix-http-violation", "Add HttpOnly."));
@@ -359,6 +396,7 @@ fn check_limits(
     ctx: &DiagnosisContext,
     attrs: &[Attribute],
     out: &mut Vec<Finding>,
+    checks: &mut Vec<(&'static str, Verdict)>,
 ) {
     let report = |id, verdict, fix| finding(cookie, id, verdict, fix);
     let issue = |id, fix| report(id, Violation, fix);
@@ -380,21 +418,33 @@ fn check_limits(
             Unknown(ReasonCode::TimeUnknown),
             "Supply observation time.",
         ));
+    } else if lifetime.is_some() {
+        checks.push(("lifetime-exceeds-cap", Verdict::Ok));
+    } else {
+        checks.push(("lifetime-exceeds-cap", Verdict::NotApplicable));
     }
     if attrs.contains(&Attribute::ExpiresUnixSeconds(None)) {
         out.push(issue("expires-unparseable", "Use a valid UTC cookie date."));
+    } else if cookie.expires_unix_seconds.is_some() {
+        checks.push(("expires-unparseable", Verdict::Ok));
+    } else {
+        checks.push(("expires-unparseable", Verdict::NotApplicable));
     }
     if cookie.oversized_pair {
         out.push(predicted(issue(
             "size-exceeds-limit",
             "Limit name and value to 4096 octets combined.",
         )));
+    } else {
+        checks.push(("size-exceeds-limit", Verdict::Ok));
     }
     if cookie.oversized_attributes > 0 {
         out.push(issue(
             "attribute-too-long",
             "Limit each attribute value to 1024 octets.",
         ));
+    } else {
+        checks.push(("attribute-too-long", Verdict::Ok));
     }
 }
 

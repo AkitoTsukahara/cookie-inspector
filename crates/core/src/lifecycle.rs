@@ -27,6 +27,7 @@ pub enum SiteSetting {
 pub enum Lifetime {
     Session,
     Seconds(i64),
+    /// A valid absolute expiry exists but its original duration is unknown.
     Unknown,
 }
 
@@ -66,7 +67,7 @@ impl Attributes {
         })
     }
 
-    /// Only directly comparable, explicit settings have an ordering.
+    /// Order declared protections only. No browser defaults are assumed.
     pub fn weakened_by(&self, next: &Self) -> Vec<&'static str> {
         let mut fields = Vec::new();
         if self.secure && !next.secure {
@@ -77,13 +78,20 @@ impl Attributes {
         }
         if matches!(
             (self.same_site, next.same_site),
-            (SiteSetting::Strict, SiteSetting::Lax | SiteSetting::None)
-                | (SiteSetting::Lax, SiteSetting::None)
+            (
+                SiteSetting::Strict,
+                SiteSetting::Lax | SiteSetting::None | SiteSetting::Absent
+            ) | (SiteSetting::Lax, SiteSetting::None | SiteSetting::Absent)
         ) {
             fields.push("same_site");
         }
-        if matches!((self.lifetime,next.lifetime),(Lifetime::Seconds(a),Lifetime::Seconds(b)) if b>a)
-        {
+        let longer = match (self.lifetime, next.lifetime) {
+            (Lifetime::Session, Lifetime::Seconds(n)) => n > 0,
+            (Lifetime::Session, Lifetime::Unknown) => next.deletion == Some(false),
+            (Lifetime::Seconds(a), Lifetime::Seconds(b)) => b > a,
+            _ => false,
+        };
+        if longer {
             fields.push("lifetime");
         }
         fields

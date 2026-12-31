@@ -1,4 +1,6 @@
 //! Shared offline inspection and report generation for CLI and JS.
+mod flow;
+pub use flow::lifecycle;
 mod config;
 mod render;
 pub use config::{Settings, validate, validate_located};
