@@ -1,5 +1,72 @@
 # 開発ロードマップ
 
+## 第四段階　初回公開に向けた検証と配布判断
+
+[親 Issue #87](https://github.com/AkitoTsukahara/cookie-inspector/issues/87) で17件を管理する。[実装全体のレビュー](../research/12-public-release-review.md) に再現手順、結果、未確認事項をまとめた。
+
+[レビュー対象 3f427d2](https://github.com/AkitoTsukahara/cookie-inspector/tree/3f427d2) から、初めて取得する人が検証し、更新後に戻せる配布物を用意する。第三段階 [#61](https://github.com/AkitoTsukahara/cookie-inspector/issues/61) の続き。全体方針は [#1](https://github.com/AkitoTsukahara/cookie-inspector/issues/1)。
+
+### 進め方
+
+- A で公開面と入力契約、B で診断・観測の差、C で経路別の実物、D で案内と復旧を確認する。最小の候補として Rust core を先に検証する。公開順は所有者が決める。
+- P0 は該当経路の公開前に必須。P1 は実装するか、影響・代替策・再開条件を記録する。保留経路は他の独立した経路を止めない。
+- 合成入力で観測・予測・判定不能を区別し、値・値のハッシュ・生ヘッダー・認証情報を出力しない。個別の依存に加え、配布候補の演習と最終判定では選択経路の全 P0 を照合する。
+
+### 完了条件
+
+各経路で候補と検証結果、残件、保留理由、次の判断者を記録する。全経路の同時公開は求めない。実際のタグ付け、公開、鍵・権限の変更は範囲外。
+
+### A　公開面・入力契約
+
+| Issue | 優先度 | 作業 | 対象 | 先行 |
+|---|---|---|---|---|
+| [#88](https://github.com/AkitoTsukahara/cookie-inspector/issues/88) | P0 | 初回配布の対象と公開名・管理権限を経路別に確定する | 全体 | なし |
+| [#89](https://github.com/AkitoTsukahara/cookie-inspector/issues/89) | P0 | Rust の公開 API と保存・表示形式の互換性基準を固定する | Rust・共通形式 | #88 |
+| [#90](https://github.com/AkitoTsukahara/cookie-inspector/issues/90) | P0 | ライフサイクルの未確定名と完全キーの入力検証を統一する | engine・CLI・Wasm | なし |
+| [#91](https://github.com/AkitoTsukahara/cookie-inspector/issues/91) | P1 | CDP の複数観測と Rust・JSON フローの順序規則を揃える | observe・フロー | #90 |
+| [#92](https://github.com/AkitoTsukahara/cookie-inspector/issues/92) | P0 | JSON の大きな整数を JavaScript で丸めずに扱う | JSON・Wasm | #89 |
+
+### B　診断・観測・利用環境
+
+| Issue | 優先度 | 作業 | 対象 | 先行 |
+|---|---|---|---|---|
+| [#93](https://github.com/AkitoTsukahara/cookie-inspector/issues/93) | P1 | CLI の重複指定と CI 失敗理由の出力を一貫させる | CLI | #89 |
+| [#94](https://github.com/AkitoTsukahara/cookie-inspector/issues/94) | P1 | 診断とレポートのサイズ上限を配布物間で検証する | IDE・大規模入力 | なし |
+| [#95](https://github.com/AkitoTsukahara/cookie-inspector/issues/95) | P1 | IDE で未解析・抑制・CI 判定を区別して表示する | IDE | #93 |
+| [#96](https://github.com/AkitoTsukahara/cookie-inspector/issues/96) | P1 | ブラウザ観測を再実行可能にし、未観測の条件を管理する | ブラウザ予測 | なし |
+
+### C　配布物の検証
+
+| Issue | 優先度 | 作業 | 対象 | 先行 |
+|---|---|---|---|---|
+| [#97](https://github.com/AkitoTsukahara/cookie-inspector/issues/97) | P0 | crate アーカイブを隔離した利用環境で依存順に検証する | Rust・CLI | #88、#89 |
+| [#98](https://github.com/AkitoTsukahara/cookie-inspector/issues/98) | P0 | 実際に同梱する依存とデータの帰属・監査を成果物別に確認する | 全経路で個別判定 | #88 |
+| [#99](https://github.com/AkitoTsukahara/cookie-inspector/issues/99) | P0 | CLI の release バイナリーを対象 OS・CPU ごとに導入検証する | CLI バイナリー | #93、#97、#98 |
+| [#100](https://github.com/AkitoTsukahara/cookie-inspector/issues/100) | P0 | npm 候補の公開入口と型定義を固定し、実 tarball を検証する | npm | #92、#98 |
+| [#101](https://github.com/AkitoTsukahara/cookie-inspector/issues/101) | P0 | IDE の配布対象とヘルパー構成を確定し、実機で更新を検証する | IDE | #94、#95、#98 |
+
+### D　利用者案内・復旧・最終判定
+
+| Issue | 優先度 | 作業 | 対象 | 先行 |
+|---|---|---|---|---|
+| [#102](https://github.com/AkitoTsukahara/cookie-inspector/issues/102) | P1 | 候補から再現できる日英の導入・移行・サポート案内を揃える | 利用者案内 | #88、#89 |
+| [#103](https://github.com/AkitoTsukahara/cookie-inspector/issues/103) | P0 | 公開権限を使わず候補の生成・照合・撤回を通しで演習する | 選択した経路 | #88、#98 |
+| [#104](https://github.com/AkitoTsukahara/cookie-inspector/issues/104) | P0 | 初回公開の可否を経路別に判定して保留条件を記録する | 全体 | #102、#103 |
+
+### 経路別の判定
+
+共通で #88、#98、#103、#104 を確認し、#102 で利用者向けの案内を確認する。選択した機能が他の形式を扱う場合はその条件も適用する。
+
+| 候補 | 追加で確認する P0 | 条件付きの作業 |
+|---|---|---|
+| Rust core 単体 | #89、#97 | 他の crate と切り離して検証できる |
+| report・observe・engine | #89、#97、JSON は #92、フロー入力は #90 | 観測連携は #91、ブラウザの裏付けは #96 |
+| CLI | #89、#90、#92、#97、バイナリーは #99 | #93 の終了判定を確認する |
+| npm | #89、#90、#92、#100 | #94 のサイズ条件を確認する |
+| IDE | #89、#101 | #94、#95 の表示範囲を確認する |
+
+#103 では選択した経路の候補を使い、#104 ではその演習の結果まで確認する。P1 が先行欄にある場合、延期の判断と代替策の記録でも先行条件を満たせる。
+
 ## 第三段階　入力から観測・差分・CIまでの一貫性
 
 [親 Issue #61](https://github.com/AkitoTsukahara/cookie-inspector/issues/61) で進捗を管理する。[実装レビューの再確認](../research/10-phase-three-review.md) に対応済みの指摘と判断を残した。
