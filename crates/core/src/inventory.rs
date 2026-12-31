@@ -31,6 +31,14 @@ pub struct Entry {
 }
 
 impl Entry {
+    fn live(&self) -> bool {
+        !self.variants.is_empty()
+            && self
+                .variants
+                .iter()
+                .all(|a| a.is_some_and(|v| v.deletion == Some(false)))
+    }
+
     fn verdict(&self, id: &str) -> Verdict {
         if let Some(results) = self.checks.get(id) {
             if results.contains_key(&Verdict::Violation) {
@@ -155,16 +163,22 @@ impl Inventory {
                     } else {
                         push(Change::Added, None);
                         for id in new.checks.keys() {
-                            if new.verdict(id) == Verdict::Violation {
-                                push(Change::NewViolation, Some(*id));
+                            match new.verdict(id) {
+                                Verdict::Violation => push(Change::NewViolation, Some(*id)),
+                                Verdict::Unknown(reason) => {
+                                    push(Change::Unknown(reason), Some(*id))
+                                }
+                                _ => {}
                             }
                         }
                     }
                 }
                 (Some(old), Some(new)) => {
-                    compare_attributes(old, new, &mut push);
                     let incomplete = next.unresolved.contains_key(&Some(group.key.name.clone()))
                         || self.unresolved.contains_key(&Some(group.key.name.clone()));
+                    if !incomplete {
+                        compare_attributes(old, new, &mut push);
+                    }
                     for &id in old
                         .checks
                         .keys()
@@ -175,6 +189,12 @@ impl Inventory {
                         let change = match (old.verdict(id), new.verdict(id)) {
                             _ if incomplete => Change::Unknown(ReasonCode::KeyIncomplete),
                             (Violation, Violation) => Change::ContinuingViolation,
+                            (Violation, Ok) | (Ok, Violation) if !old.live() || !new.live() => {
+                                Change::Unknown(ReasonCode::CheckIncomplete)
+                            }
+                            (Violation, NotApplicable) | (NotApplicable, Violation) => {
+                                Change::Unknown(ReasonCode::CheckIncomplete)
+                            }
                             (Violation, Ok) => Change::ResolvedViolation,
                             (Ok, Violation) => Change::NewViolation,
                             (Unknown(reason), _) | (_, Unknown(reason)) => Change::Unknown(reason),
@@ -248,4 +268,76 @@ pub struct Comparison {
     pub policy_versions: [Option<u32>; 2],
     pub blockers: Vec<ReasonCode>,
     pub changes: BTreeMap<Group, Vec<Delta>>,
+}
+
+impl Inventory {
+    /// Caller-attested migrations only. Keep added/unobserved keys and never
+    /// transfer rule verdicts from one identity to another.
+    pub fn compare_mapped(
+        &self,
+        next: &Self,
+        pairs: &[(CookieKey, CookieKey)],
+    ) -> Result<Comparison, crate::CoreError> {
+        use crate::CoreError::InvalidMetadata;
+        let mut diff = self.compare(next);
+        if !diff.blockers.is_empty() {
+            return Ok(diff);
+        }
+        let mut before = BTreeSet::new();
+        let mut after = BTreeSet::new();
+        for (a, b) in pairs {
+            let mut old = self.entries.iter().filter(|(g, _)| &g.key == a);
+            let mut new = next.entries.iter().filter(|(g, _)| &g.key == b);
+            let (left, x) = old.next().ok_or(InvalidMetadata)?;
+            let (right, y) = new.next().ok_or(InvalidMetadata)?;
+            if old.next().is_some()
+                || new.next().is_some()
+                || !before.insert(a)
+                || !after.insert(b)
+                || self.entries.keys().any(|g| &g.key == b)
+                || next.entries.keys().any(|g| &g.key == a)
+                || left.location != right.location
+                || left.source != right.source
+                || left.purpose != right.purpose
+                || left.evidence != right.evidence
+                || a.path != b.path
+                || a.partition != b.partition
+                || x.count != 1
+                || y.count != 1
+                || !x.live()
+                || !y.live()
+            {
+                return Err(InvalidMetadata);
+            }
+            let changes = diff.changes.get_mut(right).ok_or(InvalidMetadata)?;
+            for (from, to, change) in [(a, b, Change::Weakened), (b, a, Change::Strengthened)] {
+                let mut push = |subject| {
+                    changes.push(Delta {
+                        change,
+                        subject: Some(subject),
+                    })
+                };
+                if from.domain != to.domain
+                    && !to.host_only
+                    && from
+                        .domain
+                        .as_str()
+                        .strip_suffix(to.domain.as_str())
+                        .is_some_and(|s| s.ends_with('.'))
+                {
+                    push("domain");
+                }
+                if from.host_only && !to.host_only {
+                    push("host_only")
+                }
+                if ["__Host-Http-", "__Host-", "__Secure-", "__Http-"]
+                    .iter()
+                    .any(|prefix| from.name.as_str().strip_prefix(prefix) == Some(to.name.as_str()))
+                {
+                    push("prefix");
+                }
+            }
+        }
+        Ok(diff)
+    }
 }

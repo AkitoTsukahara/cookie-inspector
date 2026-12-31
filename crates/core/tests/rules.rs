@@ -186,3 +186,32 @@ fn deletion_scopes_and_rejection() {
     }
     assert!(!rows.iter().any(|f| f.rule_id == "secure-missing"));
 }
+
+#[test]
+fn scope_checks_need_evidence_for_a_pass() {
+    let cookie = parse("id=x; Domain=app.example.org");
+    let ctx = DiagnosisContext {
+        host: Some("app.example.org"),
+        ..Default::default()
+    };
+    let exact = evaluate_issued(&cookie, &ctx, |_| Some(false));
+    for id in ["domain-broad", "domain-mismatch", "domain-public-suffix"] {
+        assert!(exact.checks.contains(&(id, Verdict::Ok)));
+    }
+    let unknown = evaluate_issued(&cookie, &DiagnosisContext::default(), |_| None);
+    assert!(unknown.checks.contains(&(
+        "domain-mismatch",
+        Verdict::Unknown(ReasonCode::KeyIncomplete)
+    )));
+    let without_domain = evaluate_issued(&parse("id=x"), &ctx, |_| None);
+    assert!(
+        without_domain
+            .checks
+            .contains(&("domain-mismatch", Verdict::NotApplicable))
+    );
+    let prefix = evaluate_issued(&parse("__Secure-id=x; Secure"), &ctx, |_| None);
+    assert!(prefix.checks.contains(&(
+        "prefix-secure-violation",
+        Verdict::Unknown(ReasonCode::SchemeUnknown)
+    )));
+}

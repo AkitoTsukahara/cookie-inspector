@@ -133,3 +133,7 @@
 ### 第三段階の Rust API と診断（#67〜#72）
 
 [互換性と移行方針](RUST_API.md) と [判定・終了条件](../DIAGNOSTICS.md) を参照。Issue の完了状態は #61 の子 Issue で管理する。
+
+### 第三段階の差分・ライフサイクル・CI（#73〜#76）
+
+[差分の判定](../DIAGNOSTICS.md#差分の判定)、[フロー形式 v1](../LIFECYCLE.md)、[終了条件](../../crates/cli/README.md#ci-gates) を参照。通常の比較と、利用者が移行を確認した Rust の compare_mapped を分離する。保存形式 v1 と IDE プロトコルは変更しない。

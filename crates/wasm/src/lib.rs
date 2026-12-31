@@ -39,3 +39,9 @@ pub fn inspect_with_options(
     )
     .map_err(|e| JsError::new(e.message()))
 }
+
+/// Inspect one ordered, value-free lifecycle JSON document.
+#[wasm_bindgen]
+pub fn lifecycle(input: &str) -> Result<String, JsError> {
+    cookie_inspector_engine::lifecycle(input).map_err(|e| JsError::new(e.message()))
+}

@@ -203,3 +203,29 @@ try {
   assert(diff.changes.some(c=>c.change==='weakened' && c.subject==='secure'));
   console.log('Attribute, deletion, policy and diff fixtures passed.');
 } finally { rmSync(dir,{recursive:true,force:true}); }
+
+const {lifecycle} = require('../target/js/cookie_inspector_wasm.js');
+const flow = require('../fixtures/lifecycle.json');
+function verifyFlow(change, expect) {
+  const copy = structuredClone(flow);
+  change(copy);
+  const input = JSON.stringify(copy);
+  const native = execFileSync('target/debug/cookie-inspector', ['lifecycle'], {input,encoding:'utf8'});
+  const result = JSON.parse(lifecycle(input));
+  assert.deepEqual(result,JSON.parse(native));
+  assert(result.records.some(r => r.kind === expect || r.reason === expect));
+  assert.equal(result.server_revocation, 'unknown');
+  assert(!native.includes('FutureCode'));
+}
+verifyFlow(()=>{},'storage_blocked');
+verifyFlow(()=>{},'deletion_issued');
+verifyFlow(f=>{ f.coverage='partial'; f.events.pop(); },'incomplete_flow');
+verifyFlow(f=>f.events.reverse(),'sequence_unknown');
+verifyFlow(f=>{delete f.events[1].sequence;},'sequence_unknown');
+verifyFlow(f=>{f.events.at(-1).key={...f.target,path:'/other'};},'possible_deletion_scope_mismatch');
+verifyFlow(f=>{f.events[0].key={unresolved:'sid'};},'key_incomplete');
+for(const bad of [{...flow,schema_version:2},{...flow,value:'fixture-secret'},
+    {...flow,events:Array(257).fill(flow.events[0])}]){
+  assert.throws(()=>lifecycle(JSON.stringify(bad)),e=>!String(e).includes('fixture-secret'));
+}
+console.log('Lifecycle CLI and Wasm reports match.');

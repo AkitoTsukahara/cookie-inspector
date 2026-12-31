@@ -300,3 +300,135 @@ fn response_time_and_replay_are_distinct() {
     assert_eq!(replay["reference_time"], 0);
     assert_eq!(replay["cookies"][0]["metadata"]["is_deletion"], false);
 }
+
+#[test]
+fn lifecycle_entry_points() {
+    let flow: Value =
+        serde_json::from_str(include_str!("../../../fixtures/lifecycle.json")).unwrap();
+    for (i, expected) in [
+        "deletion_issued",
+        "incomplete_flow",
+        "sequence_unknown",
+        "possible_deletion_scope_mismatch",
+        "key_incomplete",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut data = flow.clone();
+        match i {
+            1 => {
+                data["coverage"] = "partial".into();
+                data["events"].as_array_mut().unwrap().pop();
+            }
+            2 => data["events"].as_array_mut().unwrap().reverse(),
+            3 => {
+                data["events"][4]["key"] = flow["target"].clone();
+                data["events"][4]["key"]["path"] = "/other".into();
+            }
+            4 => data["events"][0]["key"] = serde_json::json!({"unresolved":"sid"}),
+            _ => {}
+        }
+        let input = data.to_string();
+        let cli = run(&["lifecycle"], &input, 0);
+        assert_eq!(
+            cli.trim(),
+            cookie_inspector_engine::lifecycle(&input).unwrap()
+        );
+        assert!(cli.contains(expected));
+        if i == 0 {
+            let report: Value = serde_json::from_str(&cli).unwrap();
+            assert_eq!(report["server_revocation"], "unknown");
+            assert_eq!(
+                report["records"][2]["attributes"],
+                serde_json::json!(["same_site", "lifetime"])
+            );
+            assert_eq!(
+                report["records"][3]["reasons"],
+                serde_json::json!(["InvalidPrefix", "Other"])
+            );
+            assert!(cli.contains("send_excluded") && !cli.contains("FutureCode"));
+        }
+    }
+    for key in ["value", "hash", "authorization", "header"] {
+        let mut data = flow.clone();
+        data["events"][0]["evidence"]["issued"][key] = "fixture-secret".into();
+        run(&["lifecycle"], &data.to_string(), 2);
+    }
+    let mut bad = flow.clone();
+    bad["schema_version"] = 9.into();
+    run(&["lifecycle"], &bad.to_string(), 2);
+    bad = flow.clone();
+    bad["events"] = Value::Array(vec![flow["events"][0].clone(); 257]);
+    run(&["lifecycle"], &bad.to_string(), 2);
+    assert!(cookie_inspector_engine::lifecycle(&" ".repeat(1_048_577)).is_err());
+}
+
+#[test]
+fn opt_in_gates_and_exit_codes() {
+    let dir = std::env::temp_dir().join(format!("cookie-ci-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let file = |name: &str| dir.join(name).to_str().unwrap().to_owned();
+    let snapshot = |name: &str, field: &str, url: &str| {
+        let path = file(name);
+        fs::write(
+            &path,
+            run(&["inspect", "--format", "snapshot", "--url", url], field, 0),
+        )
+        .unwrap();
+        path
+    };
+    let good = snapshot(
+        "good",
+        "sid=fixture-secret; Secure; HttpOnly; SameSite=Lax",
+        URL,
+    );
+    let missing = "sid=fixture-secret; HttpOnly; SameSite=Lax";
+    let bad = snapshot("bad", missing, URL);
+    let other = snapshot("other", "other=x; Secure; HttpOnly; SameSite=Lax", URL);
+    let different = snapshot("different", missing, "https://other.example.org/");
+    let policy = file("settings.toml");
+    let declaration =
+        "version=1\n[[cookie]]\nmatch='sid'\npurpose='session'\n[cookie.require]\nsecure=true";
+    fs::write(&policy, declaration).unwrap();
+    let gate = |a: &str, b: &str, flag: &str, code: i32| {
+        let out = run(
+            &["diff", a, b, "--format", "json", "--policy", &policy, flag],
+            "",
+            code,
+        );
+        let report: Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(report["ci"]["failed"], code == 1);
+        report
+    };
+    let new = "--fail-on-new-violation";
+    run(&["diff", &good, &bad], "", 0);
+    gate(&good, &bad, new, 1);
+    gate(&good, &bad, "--fail-on-weakening", 1);
+    gate(&bad, &bad, new, 0);
+    gate(&bad, &good, new, 0);
+    gate(&bad, &bad, "--fail-on-policy", 1);
+    gate(&good, &different, "--fail-on-unknown", 1);
+    gate(&good, &different, new, 0);
+    gate(&good, &other, "--fail-on-unknown", 1);
+    run(
+        &[
+            "inspect",
+            "--url",
+            URL,
+            "--policy",
+            &policy,
+            "--fail-on-policy",
+        ],
+        missing,
+        1,
+    );
+    run(&["inspect", "--fail-on-policy"], missing, 2);
+    run(&["diff", &good, &policy, new], "", 2);
+    fs::write(&policy,format!("{declaration}\n[[suppress]]\nrule='secure-missing'\ncookie='sid'\nreason='fixture-secret'\n[[suppress]]\nrule='policy-secure'\ncookie='sid'\nreason='fixture-secret'")).unwrap();
+    let report = gate(&good, &bad, new, 0);
+    assert!(report["changes"].to_string().contains("new_violation"));
+    gate(&good, &bad, "--fail-on-policy", 0);
+    gate(&good, &bad, "--fail-on-weakening", 1);
+    fs::remove_dir_all(dir).unwrap();
+}
