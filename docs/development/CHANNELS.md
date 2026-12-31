@@ -4,7 +4,7 @@
 
 | 配布先と候補名 | 対応候補と依存 | 状態・再開条件 |
 |---|---|---|
-| crates.io `cookie-inspector-core` | Rust 1.100 以上、既定は外部依存なし、任意 serde | 単体検証を先行。権限確認と #97、#98、#103 の証拠を揃えて #104 へ |
+| crates.io `cookie-inspector-core` | Rust 1.100 以上、既定は外部依存なし、任意 serde | 初回対象に決定。アカウント確認と単体候補の最終照合まで公開保留 |
 | crates.io `cookie-inspector-report`、`cookie-inspector-observe` | Rust 1.100 以上、core。report は JSON、observe は http と JSON | core の取得と外部ビルド確認まで保留。CDP は実験扱い |
 | crates.io `cookie-inspector-engine` | Rust 1.100 以上、core、report、PSL ほか | 内部ヘルパーを除外。依存の公開と最終ロックを待つ |
 | crates.io `cookie-inspector-cli`、GitHub Releases `cookie-inspector` | engine、core、report、TLS。Linux x86_64、Windows x86_64、macOS arm64・x86_64 は個別の検証候補 | ソース配布とバイナリーを別判定。後者の初回候補は Intel Mac のみ |
@@ -21,7 +21,11 @@ crates.io の上記5候補と npm の候補は公開メタデータ取得で HTT
 
 ## 所有者の確認が必要な項目
 
-公開・撤回責任者の候補はリポジトリ所有者。代替担当は未指定。全経路で所有者本人の確認が済むまで公開保留。次の確認結果を #88 に経路別に記録する。担当ロール、確認日、可否、残件だけを共有し、鍵、トークン、復旧コード、管理画面の画像は残さない。
+2026-12-31 UTC に所有者が初回対象を crates.io の `cookie-inspector-core` 単体に決定した。公開と撤回は所有者本人のみが担当し、代替担当は置かない。本人が操作できない間は新規配布を停止する。既存の配布物を撤回できない場合もあるため、本人がアクセスを復旧し、対象版と権限を再確認してから対応する。
+
+公開用 GitHub アカウントでの crates.io ログイン、メール認証、GitHub のアカウント復旧手段は本人未確認。#88 に確認日と可否のみを記録し、メールアドレス、鍵、トークン、復旧コード、管理画面の画像は残さない。[初回公開の要件](https://doc.rust-lang.org/cargo/reference/publishing.html) と [yank の範囲](https://doc.rust-lang.org/cargo/commands/cargo-yank.html) を確認する。初回公開後は owner を照合し、問題版は新規解決を止め、修正版を別の版で出す。既存のロックには自動反映されない。
+
+ほかの crate、CLI バイナリー、npm、Marketplace は選択対象外。これらの権限確認や Apple Silicon 実機検証は core 単体の前提にしない。
 
 | 経路 | 確認する権限と復旧方法 |
 |---|---|
@@ -30,4 +34,4 @@ crates.io の上記5候補と npm の候補は公開メタデータ取得で HTT
 | npm | 名前・スコープの所有、publish、deprecate と dist-tag の復元 |
 | Marketplace | ベンダーと ID の管理、署名、問題版の配布停止と旧 ZIP の再導入 |
 
-所有者と代替担当がそれぞれ必要な操作を行えるか、担当不在時のアカウント復旧経路があるか確認する。未選択経路は保留を維持し、選択経路ごとに再確認する。実際の公開・権限変更は別途判断する。
+未選択経路は保留を維持し、選択経路ごとに再確認する。実際の公開・権限変更は別途判断する。
