@@ -84,6 +84,13 @@ fn cdp_observations_are_explicit_and_value_free() {
         }
     ));
     assert_eq!(blocked[0].cookie.name, None);
+    let assessment = blocked[0].assess(None, None, |_| None).unwrap();
+    assert_eq!(
+        assessment.unknown,
+        [ReasonCode::KeyIncomplete, ReasonCode::AttributesUnknown]
+    );
+    assert!(assessment.checks().is_empty());
+    assert!(assessment.policy.is_none());
     let request = |entries| json!({"method":"Network.requestWillBeSentExtraInfo","params":{"associatedCookies":entries}});
     assert!(project(request(json!([{"cookie":{"name":"id"}}]))).is_err());
     let sent = project(request(json!([
@@ -221,4 +228,35 @@ fn bounded_inputs_do_not_echo_headers_or_values() {
     event.push(b' ');
     let error = observe_cdp_json(&event, &browser, &ctx).unwrap_err();
     assert!(!format!("{error:?}").contains("fixture-secret"));
+}
+
+#[test]
+fn assessment_preserves_gaps_and_size_evidence() {
+    let field = format!(
+        "sid={}; HttpOnly; SameSite=Lax; Max-Age=12",
+        "x".repeat(4096)
+    );
+    let response = http::Response::builder()
+        .header(SET_COOKIE, field)
+        .body(())
+        .unwrap();
+    let rows = observe_response_detailed(&response, &Context::default(), None, None);
+    let row = rows[0].as_ref().unwrap();
+    let result = row.assess(None, |_| None).unwrap();
+    assert_eq!(result.unknown, [ReasonCode::KeyIncomplete]);
+    assert!(result.findings().any(|f| f.rule_id == "size-exceeds-limit"));
+    assert_eq!(row.parsed().max_age_seconds, Some(12));
+    let mut missing = row.observation().clone();
+    assert!(
+        missing
+            .assess(None, None, |_| None)
+            .unwrap()
+            .unknown
+            .contains(&ReasonCode::CheckIncomplete)
+    );
+    missing.cookie.attributes = None;
+    let assessment = missing.assess(None, None, |_| None).unwrap();
+    assert!(assessment.unknown.contains(&ReasonCode::AttributesUnknown));
+    assert!(assessment.checks().is_empty());
+    assert!(!format!("{result:?}").contains("xxxxxxxx"));
 }

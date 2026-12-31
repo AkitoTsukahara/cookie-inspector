@@ -2,7 +2,7 @@ use crate::{
     Attribute, Claim, EvidenceKind, Finding, FindingSource, ParsedCookie, Purpose, ReasonCode,
     SameSite, Scheme, Severity, Verdict,
 };
-use Severity::{High, Info, Low, Medium};
+
 use Verdict::{Unknown, Violation};
 
 /// Context for one response field. Set purpose only from a declaration.
@@ -17,21 +17,20 @@ pub struct DiagnosisContext<'a> {
 pub(crate) fn finding(
     cookie: &ParsedCookie,
     rule_id: &'static str,
-    severity: Severity,
     verdict: Verdict,
-    basis: &'static str,
     fix: &'static str,
 ) -> Finding {
+    let rule = crate::rule(rule_id).expect("registered rule");
     Finding {
         rule_id,
         source: FindingSource::General,
         verdict,
-        severity,
+        severity: rule.severity,
         claim: Claim::Observed,
         evidence: EvidenceKind::Issued,
         name: cookie.metadata.name.clone(),
         key: cookie.key.clone(),
-        basis,
+        basis: rule.basis,
         browser_dependence: None,
         fix: Some(fix),
     }
@@ -50,6 +49,7 @@ pub fn diagnose_issued(cookie: &ParsedCookie, ctx: &DiagnosisContext<'_>) -> Vec
 }
 
 /// Rule outcomes for inventory and the subset worth showing as findings.
+#[derive(Debug)]
 pub struct IssuedEvaluation {
     pub findings: Vec<Finding>,
     pub checks: Vec<(&'static str, Verdict)>,
@@ -72,25 +72,21 @@ pub fn evaluate_issued(
         findings.push(finding(
             cookie,
             "attributes-unknown",
-            Info,
             Unknown(ReasonCode::AttributesUnknown),
-            "rfc6265bis-22 §5.6",
             "Observe the response attributes.",
         ));
     }
     // Deletions can still be rejected for prefix, partition, scope, size
     // or SameSite=None constraints. Missing protection flags are irrelevant.
     if cookie.metadata.is_deletion == Some(true) {
-        let skipped = [
-            "secure-missing",
-            "httponly-missing",
-            "samesite-absent",
-            "samesite-none",
-            "lifetime-exceeds-cap",
-        ];
-        findings.retain(|f| !skipped.contains(&f.rule_id));
-        checks.retain(|(id, _)| !skipped.contains(id));
-        checks.extend(skipped.map(|id| (id, Verdict::NotApplicable)));
+        for rule in crate::RULES
+            .iter()
+            .filter(|r| r.issue_only && !r.id.starts_with("policy-"))
+        {
+            findings.retain(|f| f.rule_id != rule.id);
+            checks.retain(|(id, _)| *id != rule.id);
+            checks.push((rule.id, Verdict::NotApplicable));
+        }
     }
     if cookie.metadata.is_deletion.is_none() && cookie.expires_unix_seconds.is_some() {
         for f in &mut findings {
@@ -115,29 +111,19 @@ fn check_flags(
     out: &mut Vec<Finding>,
     checks: &mut Vec<(&'static str, Verdict)>,
 ) {
-    let report = |id, level, verdict, basis, fix| finding(cookie, id, level, verdict, basis, fix);
-    let issue = |id, level, basis, fix| report(id, level, Violation, basis, fix);
+    let report = |id, verdict, fix| finding(cookie, id, verdict, fix);
+    let issue = |id, fix| report(id, Violation, fix);
     let secure = attrs.contains(&Attribute::Secure);
     let http_only = attrs.contains(&Attribute::HttpOnly);
     let sensitive = matches!(ctx.purpose, Some(Purpose::Session | Purpose::AuthRefresh));
     match ctx.scheme {
-        Some(Scheme::Http) => out.push(issue(
-            "issued-over-insecure",
-            Medium,
-            "rfc6265bis-22 §8.6",
-            "Issue over HTTPS.",
-        )),
-        Some(Scheme::Https) if !secure => out.push(issue(
-            "secure-missing",
-            if sensitive { High } else { Medium },
-            "ASVS 3.3.1",
-            "Set Secure over HTTPS.",
-        )),
+        Some(Scheme::Http) => out.push(issue("issued-over-insecure", "Issue over HTTPS.")),
+        Some(Scheme::Https) if !secure => {
+            out.push(issue("secure-missing", "Set Secure over HTTPS."))
+        }
         None if !secure => out.push(report(
             "secure-missing",
-            Medium,
             Unknown(ReasonCode::SchemeUnknown),
-            "ASVS 3.3.1",
             "Supply the request scheme.",
         )),
         Some(Scheme::Https) => checks.push(("secure-missing", Verdict::Ok)),
@@ -149,15 +135,21 @@ fn check_flags(
     if !http_only && (sensitive || ctx.purpose.is_none()) {
         out.push(report(
             "httponly-missing",
-            High,
             if sensitive {
                 Violation
             } else {
                 Unknown(ReasonCode::PurposeUndeclared)
             },
-            "ASVS 3.3.4",
             "Use HttpOnly when scripts do not need access.",
         ));
+    }
+    if sensitive {
+        for f in out
+            .iter_mut()
+            .filter(|f| f.rule_id == "secure-missing" && f.verdict == Violation)
+        {
+            f.severity = Severity::High;
+        }
     }
     let same_site = attrs.iter().rev().find_map(|a| {
         if let Attribute::SameSite(v) = a {
@@ -171,18 +163,11 @@ fn check_flags(
     } else {
         out.push(issue(
             "samesite-absent",
-            Low,
-            "OWASP Session Management",
             "Choose SameSite explicitly after checking cross-site flows.",
         ));
     }
     if attrs.contains(&Attribute::SameSite(None)) {
-        out.push(issue(
-            "samesite-invalid",
-            Medium,
-            "rfc6265bis-22 §5.6.7",
-            "Use Strict, Lax or None.",
-        ));
+        out.push(issue("samesite-invalid", "Use Strict, Lax or None."));
     }
     if matches!(same_site, Some(Some(_))) && !attrs.contains(&Attribute::SameSite(None)) {
         checks.push(("samesite-invalid", Verdict::Ok));
@@ -190,9 +175,7 @@ fn check_flags(
     if same_site == Some(Some(SameSite::None)) {
         out.push(report(
             "samesite-none",
-            Info,
             Verdict::NotApplicable,
-            "rfc6265bis-22 §8.8",
             "Confirm cross-site access is intended.",
         ));
         if secure {
@@ -200,8 +183,6 @@ fn check_flags(
         } else {
             out.push(predicted(issue(
                 "samesite-none-insecure",
-                High,
-                "rfc6265bis-22 §5.7 step 19",
                 "Set Secure for SameSite=None.",
             )));
         }
@@ -209,12 +190,7 @@ fn check_flags(
     if attrs.contains(&Attribute::Partitioned) && secure {
         checks.push(("partitioned-insecure", Verdict::Ok));
     } else if attrs.contains(&Attribute::Partitioned) {
-        out.push(issue(
-            "partitioned-insecure",
-            Low,
-            "MDN Set-Cookie (CHIPS extension)",
-            "Set Secure for Partitioned.",
-        ));
+        out.push(issue("partitioned-insecure", "Set Secure for Partitioned."));
     }
 }
 
@@ -225,8 +201,8 @@ fn check_scope(
     out: &mut Vec<Finding>,
     is_public_suffix: impl Fn(&str) -> Option<bool>,
 ) {
-    let report = |id, level, verdict, basis, fix| finding(cookie, id, level, verdict, basis, fix);
-    let issue = |id, level, basis, fix| report(id, level, Violation, basis, fix);
+    let report = |id, verdict, fix| finding(cookie, id, verdict, fix);
+    let issue = |id, fix| report(id, Violation, fix);
     let secure = attrs.contains(&Attribute::Secure);
     let http_only = attrs.contains(&Attribute::HttpOnly);
     let sensitive = matches!(ctx.purpose, Some(Purpose::Session | Purpose::AuthRefresh));
@@ -247,16 +223,12 @@ fn check_scope(
     if domain.is_some() && sensitive {
         out.push(issue(
             "domain-present",
-            Low,
-            "OWASP Session Management",
             "Omit Domain unless sharing is required.",
         ));
     }
     if attrs.contains(&Attribute::Domain(None)) {
         out.push(issue(
             "domain-invalid",
-            Medium,
-            "rfc6265bis-22 §5.6.3",
             "Check for empty, malformed or non-ASCII Domain attributes.",
         ));
     }
@@ -268,13 +240,10 @@ fn check_scope(
     {
         out.push(issue(
             "domain-duplicate",
-            Low,
-            "rfc6265bis-22 §4.1.1",
             "Issue a single Domain attribute.",
         ));
     }
     if let Some(d) = domain {
-        let basis = "rfc6265bis-22 §5.7 step 10";
         match (ctx.host, d) {
             (Some(host), Some(d)) => {
                 let host = host.to_ascii_lowercase();
@@ -285,49 +254,39 @@ fn check_scope(
                 if !exact && !parent {
                     out.push(predicted(issue(
                         "domain-mismatch",
-                        Medium,
-                        basis,
                         "Use a domain matching the issuing host.",
                     )));
                 } else if !ip {
-                    let psl_basis = "rfc6265bis-22 §5.7 step 9";
                     let suffix = is_public_suffix(d);
                     match suffix {
                         Some(true) => out.push(predicted(report(
                             "domain-public-suffix",
-                            High,
                             if exact {
                                 Verdict::NotApplicable
                             } else {
                                 Violation
                             },
-                            psl_basis,
                             "Omit Domain. At the suffix host the cookie may become host-only.",
                         ))),
                         None => out.push(predicted(report(
                             "domain-public-suffix",
-                            High,
                             Unknown(ReasonCode::PslUnavailable),
-                            psl_basis,
                             "Supply public suffix data.",
                         ))),
                         Some(false) => {}
                     }
                     if parent && suffix != Some(true) {
-                        out.push(issue(
-                            "domain-broad",
-                            if sensitive { Medium } else { Low },
-                            "rfc6265bis-22 §8.6",
-                            "Limit the domain to the issuing host.",
-                        ));
+                        let mut f = issue("domain-broad", "Limit the domain to the issuing host.");
+                        if sensitive {
+                            f.severity = Severity::Medium;
+                        }
+                        out.push(f);
                     }
                 }
             }
             _ => out.push(report(
                 "domain-mismatch",
-                Medium,
                 Unknown(ReasonCode::KeyIncomplete),
-                basis,
                 "Supply a normalized Domain and host.",
             )),
         }
@@ -335,9 +294,7 @@ fn check_scope(
     if sensitive && matches!(path,Some(Some(p)) if p!="/") {
         out.push(report(
             "path-not-boundary",
-            Info,
             Verdict::NotApplicable,
-            "rfc6265bis-22 §8.5",
             "Do not rely on Path for isolation.",
         ));
     }
@@ -353,30 +310,19 @@ fn check_scope(
         {
             out.push(issue(
                 "prefix-case-mismatch",
-                Medium,
-                "rfc6265bis-22 §5.4",
                 "Use canonical prefix capitalization.",
             ));
         }
         if host || http || prefixed {
-            let (id, basis, fix) = if host {
+            let (id, fix) = if host {
                 (
                     "prefix-host-violation",
-                    "rfc6265bis-22 §4.1.3.2",
                     "Use HTTPS, Secure, explicit Path=/ and omit Domain.",
                 )
             } else if prefixed {
-                (
-                    "prefix-secure-violation",
-                    "rfc6265bis-22 §4.1.3.1",
-                    "Use HTTPS and Secure.",
-                )
+                ("prefix-secure-violation", "Use HTTPS and Secure.")
             } else {
-                (
-                    "prefix-http-violation",
-                    "layered-cookies §4.1.3.3",
-                    "Use HTTPS, Secure and HttpOnly.",
-                )
+                ("prefix-http-violation", "Use HTTPS, Secure and HttpOnly.")
             };
             let invalid = !secure
                 || ctx.scheme == Some(Scheme::Http)
@@ -385,37 +331,23 @@ fn check_scope(
             if invalid || ctx.scheme.is_none() {
                 out.push(report(
                     id,
-                    if host || prefixed { High } else { Low },
                     if invalid {
                         Violation
                     } else {
                         Unknown(ReasonCode::SchemeUnknown)
                     },
-                    basis,
                     fix,
                 ));
             }
             if host && http && !http_only {
-                out.push(issue(
-                    "prefix-http-violation",
-                    Low,
-                    "layered-cookies §4.1.3.4",
-                    "Add HttpOnly.",
-                ));
+                out.push(issue("prefix-http-violation", "Add HttpOnly."));
             }
         }
     } else {
-        out.push(issue(
-            "nameless-cookie",
-            Low,
-            "rfc6265bis-22 §5.6",
-            "Provide a cookie name.",
-        ));
+        out.push(issue("nameless-cookie", "Provide a cookie name."));
         if cookie.metadata.nameless_prefix_spoof == Some(true) {
             out.push(predicted(issue(
                 "nameless-prefix-spoof",
-                High,
-                "rfc6265bis-22 §5.7 step 22",
                 "Use a named cookie.",
             )));
         }
@@ -428,8 +360,8 @@ fn check_limits(
     attrs: &[Attribute],
     out: &mut Vec<Finding>,
 ) {
-    let report = |id, level, verdict, basis, fix| finding(cookie, id, level, verdict, basis, fix);
-    let issue = |id, level, basis, fix| report(id, level, Violation, basis, fix);
+    let report = |id, verdict, fix| finding(cookie, id, verdict, fix);
+    let issue = |id, fix| report(id, Violation, fix);
     let lifetime = cookie.max_age_seconds.or_else(|| {
         Some(
             cookie
@@ -440,46 +372,33 @@ fn check_limits(
     if lifetime.is_some_and(|n| n > 400 * 86400) {
         out.push(predicted(issue(
             "lifetime-exceeds-cap",
-            Low,
-            "rfc6265bis-22 §5.5",
             "Choose a lifetime of at most 400 days.",
         )));
     } else if lifetime.is_none() && cookie.expires_unix_seconds.is_some() {
         out.push(report(
             "lifetime-exceeds-cap",
-            Low,
             Unknown(ReasonCode::TimeUnknown),
-            "rfc6265bis-22 §5.5",
             "Supply observation time.",
         ));
     }
     if attrs.contains(&Attribute::ExpiresUnixSeconds(None)) {
-        out.push(issue(
-            "expires-unparseable",
-            Low,
-            "rfc6265bis-22 §5.6.1",
-            "Use a valid UTC cookie date.",
-        ));
+        out.push(issue("expires-unparseable", "Use a valid UTC cookie date."));
     }
     if cookie.oversized_pair {
         out.push(predicted(issue(
             "size-exceeds-limit",
-            Medium,
-            "rfc6265bis-22 §5.6",
             "Limit name and value to 4096 octets combined.",
         )));
     }
     if cookie.oversized_attributes > 0 {
         out.push(issue(
             "attribute-too-long",
-            Low,
-            "rfc6265bis-22 §5.6",
             "Limit each attribute value to 1024 octets.",
         ));
     }
 }
 
-/// Compare fields from a single response. Only compare complete, same-partition keys.
+/// Compare fields within a response. Unresolved same-name pairs cannot establish a collision.
 pub fn diagnose_response_scopes(cookies: &[ParsedCookie]) -> Vec<Finding> {
     indexed_response_scopes(cookies)
         .into_iter()
@@ -489,35 +408,52 @@ pub fn diagnose_response_scopes(cookies: &[ParsedCookie]) -> Vec<Finding> {
 
 /// Pair each scope finding with the zero-based index of the triggering field.
 pub fn indexed_response_scopes(cookies: &[ParsedCookie]) -> Vec<(usize, Finding)> {
-    let mut seen = std::collections::BTreeSet::new();
-    let mut groups = std::collections::BTreeSet::new();
     let mut out = Vec::new();
     for (index, cookie) in cookies.iter().enumerate() {
-        let Some(key) = &cookie.key else { continue };
-        if !seen.insert(key) {
-            out.push((
-                index,
-                finding(
-                    cookie,
-                    "duplicate-in-response",
-                    Low,
-                    Violation,
-                    "rfc6265bis-22 §5.7 step 23",
-                    "Issue once per scope.",
-                ),
-            ));
-        } else if !groups.insert((&key.name, &key.partition)) {
-            out.push((
-                index,
-                finding(
-                    cookie,
-                    "scope-collision",
-                    Medium,
-                    Violation,
-                    "rfc6265bis-22 §8.6",
-                    "Check overlapping scopes for the same name.",
-                ),
-            ));
+        let Some(name) = &cookie.metadata.name else {
+            continue;
+        };
+        let mut outcome = None;
+        for other in &cookies[..index] {
+            if other.metadata.name.as_ref() != Some(name) {
+                continue;
+            }
+            match (&other.key, &cookie.key) {
+                (Some(a), Some(b)) if a.partition != b.partition => continue,
+                (Some(a), Some(b)) if a == b => {
+                    outcome = Some(("duplicate-in-response", Violation, "Issue once per scope."));
+                    break;
+                }
+                (Some(_), Some(_)) => {
+                    match (other.metadata.is_deletion, cookie.metadata.is_deletion) {
+                        (Some(true), Some(true)) => continue,
+                        (Some(false), _) | (_, Some(false)) => {
+                            outcome = Some((
+                                "scope-collision",
+                                Violation,
+                                "Check overlapping scopes for the same name.",
+                            ))
+                        }
+                        _ => {
+                            outcome.get_or_insert((
+                                "scope-collision",
+                                Unknown(ReasonCode::TimeUnknown),
+                                "Supply observation time.",
+                            ));
+                        }
+                    }
+                }
+                _ => {
+                    outcome.get_or_insert((
+                        "scope-collision",
+                        Unknown(ReasonCode::KeyIncomplete),
+                        "Resolve both keys.",
+                    ));
+                }
+            }
+        }
+        if let Some((id, v, fix)) = outcome {
+            out.push((index, finding(cookie, id, v, fix)))
         }
     }
     out
@@ -533,12 +469,12 @@ pub fn diagnose_syntax(input: &str) -> Option<Finding> {
             rule_id: "control-character",
             source: FindingSource::General,
             verdict: Violation,
-            severity: Medium,
+            severity: crate::rule("control-character").unwrap().severity,
             claim: Claim::Observed,
             evidence: EvidenceKind::Issued,
             name: None,
             key: None,
-            basis: "rfc6265bis-22 §5.6 step 1",
+            basis: crate::rule("control-character").unwrap().basis,
             browser_dependence: None,
             fix: Some("Remove control characters from the field."),
         })

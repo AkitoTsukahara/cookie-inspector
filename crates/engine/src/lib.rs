@@ -205,12 +205,12 @@ impl Batch {
                 rule_id: "unparseable-field",
                 source: FindingSource::General,
                 verdict: Verdict::Unknown(ReasonCode::InvalidField),
-                severity: Severity::Low,
+                severity: rule("unparseable-field").unwrap().severity,
                 claim: Claim::Observed,
                 evidence: EvidenceKind::Issued,
                 name: None,
                 key: None,
-                basis: "Set-Cookie",
+                basis: rule("unparseable-field").unwrap().basis,
                 browser_dependence: None,
                 fix: Some("Supply one UTF-8 Set-Cookie field per line."),
             });
@@ -287,37 +287,6 @@ impl Batch {
             EvidenceKind::Static
         };
         for (index, c) in self.cookies.iter().enumerate() {
-            let result = settings
-                .map(|s| {
-                    s.policy.evaluate_issued(
-                        c,
-                        &PolicyContext {
-                            origin,
-                            location: Some(&self.scope),
-                            now_unix_seconds: self.now,
-                        },
-                    )
-                })
-                .transpose()
-                .map_err(|_| Error::Policy)?;
-            let purpose = result.as_ref().and_then(|r| r.purpose);
-            let ctx = DiagnosisContext {
-                host: origin.map(|o| o.host.as_str()),
-                scheme: origin.map(|o| o.scheme),
-                purpose,
-                now_unix_seconds: self.now,
-            };
-            let IssuedEvaluation {
-                findings: mut items,
-                mut checks,
-            } = evaluate_issued(c, &ctx, |domain| {
-                psl::suffix_str(domain).map(|suffix| domain == suffix)
-            });
-            if let Some(result) = result {
-                checks.extend(result.passed.iter().map(|check| (check.id(), Verdict::Ok)));
-                checks.extend(result.findings.iter().map(|f| (f.rule_id, f.verdict)));
-                items.extend(result.findings);
-            }
             let o = Observation {
                 source: Source {
                     name: Label::new("inspector").unwrap(),
@@ -325,6 +294,9 @@ impl Batch {
                 },
                 context: Context {
                     location: Some(self.scope.clone()),
+                    scheme: origin.map(|o| o.scheme),
+                    host: origin.map(|o| o.host.clone()),
+                    port: origin.map(|o| o.port),
                     ..Default::default()
                 },
                 evidence: evidence.clone(),
@@ -333,8 +305,16 @@ impl Batch {
                 cookie: c.metadata.clone(),
                 key: c.key.clone(),
             };
-            inv.record(&o, purpose, &checks);
-            findings.extend(items.into_iter().map(|item| (index, item)));
+            let assessment = o
+                .assess(Some(c), settings.map(|s| &s.policy), |domain| {
+                    psl::suffix_str(domain).map(|suffix| domain == suffix)
+                })
+                .map_err(|_| Error::Policy)?;
+            let items = assessment.findings().cloned();
+            let mut checks = assessment.checks();
+            checks.retain(|(id, _)| settings.is_none_or(|s| s.enabled(id)));
+            inv.record(&o, assessment.purpose(), &checks);
+            findings.extend(items.map(|item| (index, item)));
         }
         findings.extend(indexed_response_scopes(&self.cookies));
         let mut positions = Vec::with_capacity(self.cookies.len());
@@ -350,30 +330,45 @@ impl Batch {
         findings.extend(self.rejected.0.iter().cloned());
         findings.sort_by_key(|(i, _)| *i);
         let mut rows = Vec::new();
+        let mut suppressions: Vec<_> = settings
+            .iter()
+            .flat_map(|s| &s.suppress)
+            .map(|e| SuppressionStatus {
+                rule: e.id(),
+                status: e.status(self.now),
+                matches: 0,
+            })
+            .collect();
         for (index, mut f) in findings {
             f.evidence = evidence.clone();
             if !self.issued && f.claim == Claim::Observed {
                 f.claim = Claim::Static;
             }
-            let suppression =
-                settings.and_then(|s| s.suppress.iter().find(|entry| entry.matches(&f)));
+            if let Some(s) = settings {
+                if !s.enabled(f.rule_id) {
+                    continue;
+                }
+                if let Some(level) = s.severity(f.rule_id) {
+                    f.severity = level
+                }
+            }
+            let exception_status = settings
+                .and_then(|s| s.suppress.iter().position(|entry| entry.matches(&f)))
+                .map(|i| {
+                    suppressions[i].matches += 1;
+                    suppressions[i].status
+                });
+            let suppressed = exception_status == Some("active");
             rows.push(Row {
                 field_index: index + 1,
                 finding: f,
-                exception_status: suppression.map(|e| {
-                    if e.active(self.now) {
-                        "active"
-                    } else if self.now.is_none() {
-                        "time_unknown"
-                    } else {
-                        "expired"
-                    }
-                }),
-                suppressed: suppression.is_some_and(|e| e.active(self.now)),
-                inactive_exception: suppression.is_some_and(|e| !e.active(self.now)),
+                exception_status,
+                suppressed,
+                inactive_exception: exception_status.is_some() && !suppressed,
             });
         }
         Ok(Analysis {
+            suppressions,
             positions,
             lines: self.lines.clone(),
             now: self.now,
@@ -395,7 +390,15 @@ pub struct Row {
     pub suppressed: bool,
     pub inactive_exception: bool,
 }
+#[derive(Serialize)]
+#[non_exhaustive]
+pub struct SuppressionStatus {
+    pub rule: &'static str,
+    pub status: &'static str,
+    pub matches: usize,
+}
 pub struct Analysis {
+    pub suppressions: Vec<SuppressionStatus>,
     positions: Vec<usize>,
     lines: Vec<usize>,
     now: Option<i64>,

@@ -12,6 +12,15 @@ struct Config {
     cookie: Vec<Declaration>,
     #[serde(default)]
     suppress: Vec<Suppression>,
+    #[serde(default)]
+    rule: Vec<Override>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Override {
+    id: String,
+    enabled: Option<bool>,
+    severity: Option<String>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -52,6 +61,18 @@ pub(crate) struct Suppression {
 }
 
 impl Suppression {
+    pub fn status(&self, now: Option<i64>) -> &'static str {
+        if self.active(now) {
+            "active"
+        } else if now.is_none() {
+            "time_unknown"
+        } else {
+            "expired"
+        }
+    }
+    pub fn id(&self) -> &'static str {
+        rule(self.rule.as_str()).unwrap().id
+    }
     pub fn matches(&self, f: &Finding) -> bool {
         if self.rule.as_str() != f.rule_id {
             return false;
@@ -98,6 +119,15 @@ fn overlaps(a: &str, b: &str) -> bool {
 pub struct Settings {
     pub policy: Policy,
     pub(crate) suppress: Vec<Suppression>,
+    overrides: std::collections::BTreeMap<&'static str, Option<Severity>>,
+}
+impl Settings {
+    pub(crate) fn enabled(&self, id: &str) -> bool {
+        self.overrides.get(id) != Some(&None)
+    }
+    pub(crate) fn severity(&self, id: &str) -> Option<Severity> {
+        self.overrides.get(id).copied().flatten()
+    }
 }
 pub fn validate(input: &str) -> Result<Settings> {
     validate_located(input).map_err(|_| Error::Policy)
@@ -215,12 +245,39 @@ fn validate_inner(input: &str, location: &mut (usize, &'static str)) -> Result<S
         }
         rules.push(rule);
     }
+    let mut overrides = std::collections::BTreeMap::new();
+    for (index, item) in c.rule.iter().enumerate() {
+        *location = locate("id", index);
+        let id = rule(&item.id).ok_or(Error::Policy)?.id;
+        let severity = match (item.enabled, item.severity.as_deref()) {
+            (Some(false), None) => None,
+            (Some(false), _) | (_, None) => return Err(Error::Policy),
+            (_, Some(level)) => Some(match level {
+                "info" => Severity::Info,
+                "low" => Severity::Low,
+                "medium" => Severity::Medium,
+                "high" => Severity::High,
+                "critical" => Severity::Critical,
+                _ => {
+                    *location = locate("severity", index);
+                    return Err(Error::Policy);
+                }
+            }),
+        };
+        if overrides.insert(id, severity).is_some() {
+            return Err(Error::Policy);
+        }
+    }
     // Matching must be unambiguous even when a deadline passes or time is unknown.
     for (index, entry) in c.suppress.iter().enumerate() {
         *location = locate("rule", index);
-        if c.suppress[..index].iter().any(|previous| {
-            previous.rule == entry.rule && overlaps(previous.cookie.as_str(), entry.cookie.as_str())
-        }) {
+        if rule(entry.rule.as_str()).is_none()
+            || overrides.get(entry.rule.as_str()) == Some(&None)
+            || c.suppress[..index].iter().any(|previous| {
+                previous.rule == entry.rule
+                    && overlaps(previous.cookie.as_str(), entry.cookie.as_str())
+            })
+        {
             return Err(Error::Policy);
         }
     }
@@ -243,5 +300,6 @@ fn validate_inner(input: &str, location: &mut (usize, &'static str)) -> Result<S
             rules,
         },
         suppress: c.suppress,
+        overrides,
     })
 }

@@ -113,11 +113,16 @@ class CookieInspection : LocalInspectionTool() {
         }
 }
 
+private val ruleIds by lazy {
+    requireNotNull(PolicyCompletion::class.java.getResourceAsStream("/cookie-rules.txt")).bufferedReader().use { it.readLines() }
+}
+
 private val keys = mapOf(
     "" to listOf("version", "default_mode"),
     "[[cookie]]" to listOf("match", "origin", "purpose", "owner"),
     "[cookie.require]" to listOf("secure", "http_only", "same_site", "domain", "host_only",
         "partitioned", "prefix", "path", "max_lifetime"),
+    "[[rule]]" to listOf("id", "enabled", "severity"),
     "[[suppress]]" to listOf("rule", "cookie", "reason", "expires")
 )
 
@@ -127,7 +132,7 @@ internal fun candidates(before: String): List<String> {
     val section = lines.dropLast(1).lastOrNull { it.trimStart().startsWith("[") }
         ?.substringBefore('#')?.trim().orEmpty()
     val options = keys[section].orEmpty()
-    if ('=' !in current) return options + listOf("[[cookie]]", "[[suppress]]") +
+    if ('=' !in current) return options + listOf("[[cookie]]", "[[suppress]]", "[[rule]]") +
         if (section == "[[cookie]]") listOf("[cookie.require]") else emptyList()
     val key = current.substringBefore('=').trim()
     if (key !in options) return emptyList()
@@ -135,8 +140,9 @@ internal fun candidates(before: String): List<String> {
         "purpose" -> listOf("session", "auth-refresh", "csrf-token", "preference", "analytics", "third-party-embed", "other")
         "default_mode" -> listOf("report-only", "discovery")
         "same_site" -> listOf("Strict", "Lax", "None")
-        "secure","http_only","host_only","partitioned" -> return listOf("true","false")
-        "rule" -> listOf("secure-missing", "httponly-missing", "samesite-none-insecure", "samesite-absent", "policy-secure")
+        "enabled","secure","http_only","host_only","partitioned" -> return listOf("true","false")
+        "severity" -> listOf("info", "low", "medium", "high", "critical")
+        "rule", "id" -> ruleIds
         else -> emptyList()
     }
     val rhs = current.substringAfter('=').trim()

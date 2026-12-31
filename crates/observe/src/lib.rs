@@ -18,6 +18,39 @@ pub fn observe_response<B>(
     request_path: Option<&str>,
     now: Option<i64>,
 ) -> Vec<Result<Observation, CoreError>> {
+    observe_response_detailed(response, context, request_path, now)
+        .into_iter()
+        .map(|r| r.map(|d| d.observation))
+        .collect()
+}
+
+/// The parse and its observation always refer to the same response field.
+pub struct ResponseField {
+    parsed: ParsedCookie,
+    observation: Observation,
+}
+impl ResponseField {
+    pub fn parsed(&self) -> &ParsedCookie {
+        &self.parsed
+    }
+    pub fn observation(&self) -> &Observation {
+        &self.observation
+    }
+    pub fn assess(
+        &self,
+        policy: Option<&Policy>,
+        suffix: impl Fn(&str) -> Option<bool>,
+    ) -> Result<Assessment, CoreError> {
+        self.observation.assess(Some(&self.parsed), policy, suffix)
+    }
+}
+
+pub fn observe_response_detailed<B>(
+    response: &Response<B>,
+    context: &Context,
+    request_path: Option<&str>,
+    now: Option<i64>,
+) -> Vec<Result<ResponseField, CoreError>> {
     let parse = ParseContext {
         host: context.host.as_ref().map(Label::as_str),
         request_path,
@@ -41,14 +74,17 @@ pub fn observe_response<B>(
             }
             let line = std::str::from_utf8(h.as_bytes()).map_err(|_| CoreError::InvalidMetadata)?;
             let parsed = parse_set_cookie(line, &parse)?;
-            Ok(Observation {
-                source: source("http-response"),
-                context: context.clone(),
-                evidence: EvidenceKind::Issued,
-                sequence: None,
-                observed_at_unix_seconds: now,
-                cookie: parsed.metadata,
-                key: parsed.key,
+            Ok(ResponseField {
+                observation: Observation {
+                    source: source("http-response"),
+                    context: context.clone(),
+                    evidence: EvidenceKind::Issued,
+                    sequence: None,
+                    observed_at_unix_seconds: now,
+                    cookie: parsed.metadata.clone(),
+                    key: parsed.key.clone(),
+                },
+                parsed,
             })
         })
         .collect()

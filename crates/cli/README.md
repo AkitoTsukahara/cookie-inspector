@@ -146,3 +146,10 @@ facts about a declared or fetched response and `predicted` for expected
 browser behavior. The same distinctions appear in SARIF result properties.
 For older reports interpret `observed` under `evidence: static` as an input
 fact. Only a separate browser observation can establish storage or delivery.
+
+See the [rule catalog](../../docs/RULES.md) and [configuration and exit
+conditions](../../docs/DIAGNOSTICS.md). Each `[[rule]]` selects an `id`
+and either a `severity` or `enabled = false`. A disabled rule contributes
+no checks. Suppression keeps the checks and excludes active matches from
+the failure threshold. Unknown IDs are invalid. The `suppressions` array
+reports deadline status separately from match counts in declaration order.

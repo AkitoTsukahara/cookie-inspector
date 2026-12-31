@@ -38,6 +38,8 @@ class CookieTest : BasePlatformTestCase() {
     }
 
     fun testCompletion() {
+        assertTrue(candidates("[[suppress]]\nrule = \"").contains("domain-broad"))
+        assertTrue(candidates("[[rule]]\nid = \"").contains("policy-lifetime"))
         myFixture.configureByText("cookie-inspector.toml", "[[cookie]]\n[cookie.require]\ns<caret>")
         myFixture.completeBasic()
         assertTrue(myFixture.lookupElementStrings.orEmpty().contains("secure"))

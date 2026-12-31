@@ -101,9 +101,13 @@ fn duplicates_and_distinct_scopes() {
     ];
     let f = diagnose_response_scopes(&fields);
     assert_eq!(
-        f.iter().map(|x| x.rule_id).collect::<Vec<_>>(),
+        f.iter()
+            .filter(|x| x.verdict == Verdict::Violation)
+            .map(|x| x.rule_id)
+            .collect::<Vec<_>>(),
         ["duplicate-in-response", "scope-collision"]
     );
+    assert_eq!(f[2].verdict, Verdict::Unknown(ReasonCode::KeyIncomplete));
 }
 
 #[test]
@@ -154,4 +158,31 @@ fn no_pass_without_explicit_evidence() {
         "attributes-unknown",
         Verdict::Unknown(ReasonCode::AttributesUnknown)
     )));
+}
+
+#[test]
+fn deletion_scopes_and_rejection() {
+    let deletes = [
+        parse("sid=x; Max-Age=0; Path=/"),
+        parse("sid=x; Max-Age=0; Path=/a"),
+    ];
+    assert!(diagnose_response_scopes(&deletes).is_empty());
+    let issue = parse("sid=x; Path=/b");
+    for fields in [
+        [issue.clone(), deletes[0].clone()],
+        [deletes[0].clone(), issue],
+    ] {
+        assert_eq!(
+            diagnose_response_scopes(&fields)[0].verdict,
+            Verdict::Violation
+        );
+    }
+    let rows = report("__Host-id=x; Max-Age=0; Path=/a; SameSite=None");
+    for id in ["prefix-host-violation", "samesite-none-insecure"] {
+        assert!(
+            rows.iter()
+                .any(|f| f.rule_id == id && f.verdict == Verdict::Violation)
+        );
+    }
+    assert!(!rows.iter().any(|f| f.rule_id == "secure-missing"));
 }
