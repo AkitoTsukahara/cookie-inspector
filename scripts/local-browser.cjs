@@ -13,7 +13,7 @@ const fields = {
 function names(cookie) {
   return Object.keys(fields).filter(id=>(cookie||'').split('; ').some(pair=>pair.startsWith(id+'=')));
 }
-async function trial(browser, host, scheme, tls) {
+async function trial(engine, browser, host, scheme, tls) {
   const context = await browser.newContext({serviceWorkers:'block',ignoreHTTPSErrors:true});
   let server, sent, origin = scheme+'://'+host;
   const field = id => id+'=demo; Path=/; '+fields[id];
@@ -47,9 +47,12 @@ async function trial(browser, host, scheme, tls) {
       if(item) stored[id]=item.domain;
     }
     await page.goto(origin+'/next');
-    if (!stored.plain || (!server && !sent?.includes('plain'))) sent='UNKNOWN';
-    console.log(JSON.stringify({scheme,host,stored,sent}));
-    if(!stored.plain || (server && !sent.includes('plain'))) throw Error('control');
+    // Missing positive controls cannot establish a negative result.
+    const storage = stored.plain ? stored : 'UNKNOWN';
+    const delivery = sent?.includes('plain') ? sent : 'UNKNOWN';
+    console.log(JSON.stringify({engine,version:browser.version(),scheme,host,
+      transport:server?'loopback':'intercepted',cases:Object.keys(fields),stored:storage,sent:delivery}));
+    if (server && (storage==='UNKNOWN' || delivery==='UNKNOWN')) process.exitCode=1;
   } finally { await context.close(); server?.close(); }
 }
 (async()=>{
@@ -58,13 +61,15 @@ async function trial(browser, host, scheme, tls) {
     const key=join(dir,'key.pem'),cert=join(dir,'cert.pem');
     execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=localhost','-keyout',key,'-out',cert],{stdio:'ignore'});
     const tls={key:readFileSync(key),cert:readFileSync(cert)};
-    for (const engine of ['chromium','firefox','webkit']) {
+    const supported=['chromium','firefox','webkit'];
+    const selected=process.argv.slice(2);
+    for (const engine of selected.length?selected:supported) {
+      if (!supported.includes(engine)) throw Error('unsupported');
       const browser=await engines[engine].launch();
       try {
-        console.log(engine,browser.version());
         for (const host of ['localhost','127.0.0.1','app.example.test'])
           for (const scheme of ['http','https'])
-            await trial(browser,host,scheme,tls);
+            await trial(engine,browser,host,scheme,tls);
       } finally {await browser.close();}
     }
   } finally {rmSync(dir,{recursive:true,force:true});}

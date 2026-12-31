@@ -26,7 +26,7 @@ fn bridge(input: Value) -> Option<Value> {
 fn protocols_and_locations() {
     let legacy = bridge(json!({"fields":["sid=fixture-secret"]})).unwrap();
     assert!(legacy["rows"][0][0].is_string());
-    assert!(bridge(json!({"protocol":3,"fields":[]})).is_none());
+    assert!(bridge(json!({"protocol":4,"fields":[]})).is_none());
     assert!(bridge(json!({"protocol":2})).is_none());
     let current = bridge(json!({"protocol":2,"fields":["sid=fixture-secret"]})).unwrap();
     assert_eq!(current["protocol"], 2);
@@ -193,4 +193,32 @@ fn json_numbers_are_exact_even_with_duplicate_attributes() {
         snapshot["now"] = json!(n);
         assert_eq!(Batch::load(&snapshot.to_string()).is_ok(), ok);
     }
+}
+
+#[test]
+fn detailed_ide_status_preserves_legacy_suppression_and_redaction() {
+    let config = "version=1\n[[suppress]]\nrule='samesite-none-insecure'\ncookie='s:id'\nreason='fixture-secret'";
+    let field = "s:id=fixture-secret; SameSite=None";
+    let request = |protocol| {
+        bridge(
+            json!({"protocol":protocol,"fields":[field,"Cookie:sid=fixture-secret","ok=fixture-secret; Max-Age=9007199254740993"],"policy":config}),
+        )
+    };
+    for protocol in [1, 2] {
+        let old = bridge(json!({"protocol":protocol,"fields":[field],"policy":config})).unwrap();
+        assert!(!old.to_string().contains("samesite-none-insecure"));
+    }
+    let rows = &request(3).unwrap()["rows"];
+    let report: Value = serde_json::from_str(&inspect(field, None, Some(config)).unwrap()).unwrap();
+    let expected = report["findings"].as_array().unwrap();
+    assert_eq!(rows[0].as_array().unwrap().len(), expected.len());
+    for (a, b) in rows[0].as_array().unwrap().iter().zip(expected) {
+        for key in ["rule", "suppressed", "exception_status", "verdict"] {
+            assert_eq!(a[key], b[key]);
+        }
+    }
+    assert!(expected.iter().any(|r| r["suppressed"] == true));
+    assert_eq!(rows[1][0]["parsed"], false);
+    assert_eq!(rows[2][0]["parsed"], false);
+    assert!(!rows.to_string().contains("s:id"));
 }

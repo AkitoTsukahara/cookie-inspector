@@ -49,7 +49,7 @@
 | Rust | core の解析、診断、ポリシー、観測、比較、report の投影、observe の変換を公開候補とする。engine の Batch と IDE バイナリは内部実装。README の Git 依存例と候補版を別プロジェクトでコンパイルする |
 | CLI / JS | 終了コード、inspect / inspectWithOptions / compare とレポート schema 1。findings の rule、severity、verdict、field_index は意味も固定。旧レポートで field_index がない場合は位置不明とする |
 | 保存形式 | CLI snapshot は Batch の schema 1（EmptyDomain がある場合のみ 2）。core の Snapshot や Inventory と交換しない。73198cd で作った fixtures/snapshot-v1.json を読み、未知の版と必須項目欠落を拒否する |
-| IDE 内部 | protocol の省略と 1 は旧文字列配列、2 は構造化した rows。2 の応答では同じ版を要求する。未知の版や fields の欠落は終了コード 2。エラーは閉じたコードと1始まりの行だけを返す |
+| IDE 内部 | protocol の省略と 1 は旧文字列配列、2 は抑制行を除く構造化した rows。3 は解析可否、抑制行と例外状態を含む。IDE は要求と同じ版の応答を検証する。未知の版や fields の欠落は終了コード 2。エラーは閉じたコードと1始まりの行だけを返す |
 
 レポートの任意項目追加は既存の読み手が無視できる場合に限り同じ版を使う。保存形式では未知項目も拒否するため追加も版を上げる。意味変更、型変更、削除では、旧版を読む変換処理と新旧フィクスチャを先に用意し、コピーに変換して差分を確認する。変換できない入力は再収集し、版番号だけを書き換えない。Rust の公開 enum の追加や構造体の変更も破壊的になり得るため、0.x では minor を上げ、安定後は major を上げる。ポリシー版、通信版、保存版、配布版を独立して判断する。
 

@@ -15,10 +15,10 @@ import java.awt.Dimension
 import javax.swing.*
 
 internal data class ResultRow(val file: VirtualFile, val path: String, val offset: Int,
-                             val rules: Set<String>, val unknown: Boolean, val revision: Revision? = null) {
+                             val rules: Set<String>, val unknown: Boolean, val revision: Revision? = null, val states: Set<String> = emptySet()) {
     fun accepts(pathFilter: String, rule: String, onlyUnknown: Boolean) =
         revision?.current() != false && (!onlyUnknown || unknown) && path.contains(pathFilter, true) && rules.any { it.contains(rule, true) }
-    override fun toString() = (if (unknown) "UNKNOWN  " else "") + path + "  " + rules.joinToString()
+    override fun toString() = (if (unknown) "UNKNOWN  " else "") + path + "  " + rules.joinToString() + states.joinToString("") { " | " + message(it) }
 }
 
 class ProjectReview : AnAction() {
@@ -44,7 +44,7 @@ class ProjectReview : AnAction() {
                     indicator.checkCanceled()
                     if (!checked.revision.current()) continue
                     val path = file.path.removePrefix(project.basePath.orEmpty() + "/")
-                    rows.addAll(checked.hits.map { ResultRow(file, path, it.range.startOffset, it.rules, it.unknown, checked.revision) })
+                    rows.addAll(checked.hits.map { ResultRow(file, path, it.range.startOffset, it.rules, it.unknown, checked.revision, it.states) })
                 }
             }
             override fun onSuccess() {
