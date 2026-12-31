@@ -490,8 +490,16 @@ fn exact_json_time_and_age_boundaries() {
         let ok = n.unsigned_abs() <= limit as u64;
         let rc = if ok { 0 } else { 2 };
         let result = run(
-            &["inspect", "--format", "json", "--now", &n.to_string()],
-            "sid=fixture-secret",
+            // Invalid --now can close stdin before the parent writes.
+            &[
+                "inspect",
+                concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/response.txt"),
+                "--format",
+                "json",
+                "--now",
+                &n.to_string(),
+            ],
+            "",
             rc,
         );
         let snapshot = run(
