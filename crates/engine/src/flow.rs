@@ -25,7 +25,7 @@ enum Use {
     Session,
     AuthRefresh,
 }
-#[derive(Deserialize, PartialEq, PartialOrd)]
+#[derive(Deserialize)]
 #[serde(rename_all = "lowercase")]
 enum Stage {
     Login,
@@ -45,7 +45,7 @@ struct Event {
 enum Identity {
     Target(Target),
     Complete(CookieKey),
-    Unresolved { unresolved: Label },
+    Unresolved { unresolved: String },
 }
 #[derive(Deserialize)]
 enum Target {
@@ -142,7 +142,7 @@ impl Flags {
             attrs.push(Attribute::HttpOnly)
         }
         if let Some(age) = self.max_age_seconds {
-            if Some(age <= 0) != deletion {
+            if !crate::safe_integer(age) || Some(age <= 0) != deletion {
                 return Err(Error::Snapshot);
             }
             attrs.push(Attribute::MaxAgeSeconds(Some(age)));
@@ -158,12 +158,39 @@ impl Flags {
     }
 }
 
+// URL host parsing also recognizes shortened IPv4 and non-canonical IPv6.
+// Require a round trip, never silently change an identity while joining rows.
+fn validate_key(key: &CookieKey) -> Result<()> {
+    let name = key.domain.as_str();
+    let host = url::Host::parse(name).map_err(|_| Error::Snapshot)?;
+    if host.to_string() != name
+        || (matches!(host, url::Host::Domain(_))
+            && (name.len() > 253
+                || name.split('.').any(|part| {
+                    part.is_empty()
+                        || part.len() > 63
+                        || part.starts_with('-')
+                        || part.ends_with('-')
+                        || !part.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+                })))
+    {
+        return Err(Error::Snapshot);
+    }
+    Ok(())
+}
+
 impl Event {
     fn convert(self, target: &CookieKey) -> Result<LifecycleEvent> {
         let (name, key) = match self.key {
             Identity::Target(_) => (target.name.clone(), Some(target.clone())),
-            Identity::Complete(k) => (k.name.clone(), Some(k)),
-            Identity::Unresolved { unresolved } => (unresolved, None),
+            Identity::Complete(k) => {
+                validate_key(&k)?;
+                (k.name.clone(), Some(k))
+            }
+            Identity::Unresolved { unresolved } => (
+                Label::cookie_name(&unresolved).map_err(|_| Error::Snapshot)?,
+                None,
+            ),
         };
         let mut cookie = CookieMetadata {
             name: Some(name),
@@ -252,11 +279,14 @@ pub fn lifecycle(input: &str) -> Result<String> {
     if flow.schema_version != 1 || flow.events.len() > MAX_FIELDS {
         return Err(Error::Snapshot);
     }
-    let ordered = flow.events.iter().all(|e| e.sequence.is_some())
-        && flow
-            .events
-            .windows(2)
-            .all(|w| w[0].sequence < w[1].sequence && w[0].stage <= w[1].stage);
+    validate_key(&flow.target)?;
+    if flow
+        .events
+        .iter()
+        .any(|e| e.sequence.is_some_and(|n| n > crate::MAX_SAFE_INTEGER))
+    {
+        return Err(Error::Snapshot);
+    }
     let events = flow
         .events
         .into_iter()
@@ -272,9 +302,6 @@ pub fn lifecycle(input: &str) -> Result<String> {
     });
     let mut report =
         cookie_inspector_report::lifecycle_json(&events, &flow.target, purpose, coverage);
-    if !ordered {
-        report["records"] = json!([{"index":null,"kind":"unknown","outcome":"unknown","reason":"sequence_unknown"}]);
-    }
     let browser: Vec<_> = events
         .iter()
         .enumerate()

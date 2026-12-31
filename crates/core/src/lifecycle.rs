@@ -141,8 +141,9 @@ pub fn inspect_lifecycle(
     let mut records = Vec::new();
     let mut last_sequence = None;
     let mut last_stage = Login;
+    let mut ordered = true;
     for e in events.iter().filter(|e| {
-        matches!(e.observation.evidence, EvidenceKind::Issued)
+        !matches!(e.observation.evidence, EvidenceKind::Static)
             && e.observation.cookie.name.as_ref() == Some(&target.name)
     }) {
         let current = e.observation.sequence;
@@ -153,10 +154,8 @@ pub fn inspect_lifecycle(
                 (Logout, Login | Refresh) | (Refresh, Login)
             )
         {
-            return vec![FlowRecord {
-                index: None,
-                kind: Unknown(ReasonCode::SequenceUnknown),
-            }];
+            ordered = false;
+            break;
         }
         last_sequence = current;
         last_stage = e.stage;
@@ -199,7 +198,7 @@ pub fn inspect_lifecycle(
             EvidenceKind::Issued => {}
             _ => continue,
         }
-        if !matches!(o.evidence, EvidenceKind::Issued) {
+        if !ordered || !matches!(o.evidence, EvidenceKind::Issued) {
             continue;
         }
         let Some(deletion) = o.cookie.is_deletion else {
@@ -251,6 +250,11 @@ pub fn inspect_lifecycle(
         }
     }
     let mut summary = |kind| records.push(FlowRecord { index: None, kind });
+    // The order of issuance is unknown, but individual browser outcomes are facts.
+    if !ordered {
+        summary(Unknown(ReasonCode::SequenceUnknown));
+        return records;
+    }
     if purpose.is_none() {
         summary(Unknown(ReasonCode::PurposeUndeclared));
     }

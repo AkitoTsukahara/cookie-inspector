@@ -129,3 +129,68 @@ fn snapshot_v1_and_report_v1() {
     value["schema_version"] = json!(2);
     assert!(Batch::load(&value.to_string()).is_err());
 }
+
+#[test]
+fn persisted_versions_and_partial_report_contract() {
+    for (raw, version) in [
+        (include_str!("../../../fixtures/snapshot-v1-null.json"), 1),
+        (include_str!("../../../fixtures/snapshot-v2.json"), 2),
+    ] {
+        let b = Batch::load(raw).unwrap();
+        let saved = serde_json::to_value(&b).unwrap();
+        assert_eq!(saved, serde_json::from_str::<Value>(raw).unwrap());
+        assert_eq!(saved["schema_version"], version);
+        let report = b.evaluate(None).unwrap().json();
+        assert_eq!(report["schema_version"], 1);
+        assert_eq!(report["complete"], true);
+        assert_eq!(report["cookies"][0]["key"].is_null(), version == 1);
+        for other in [1, 2, 99] {
+            let mut invalid = saved.clone();
+            invalid["schema_version"] = json!(other);
+            assert_eq!(Batch::load(&invalid.to_string()).is_ok(), other == version);
+        }
+    }
+    let mut partial = Batch::new(None, "demo", None, false).unwrap();
+    partial
+        .add_input_bytes(b"sid=fixture-secret; Domain=\n\xff", None)
+        .unwrap();
+    let report = partial.evaluate(None).unwrap().json();
+    let contract: Value =
+        serde_json::from_str(include_str!("../../../fixtures/partial-report-v1.json")).unwrap();
+    for (key, expected) in contract.as_object().unwrap() {
+        assert_eq!(&report[key], expected);
+    }
+    assert!(!report.to_string().contains("fixture-secret"));
+    assert!(serde_json::to_string(&partial).is_err());
+}
+
+#[test]
+fn json_numbers_are_exact_even_with_duplicate_attributes() {
+    let limit = (1_i64 << 53) - 1;
+    for n in [
+        i64::MIN,
+        -limit - 1,
+        -limit,
+        limit,
+        limit + 1,
+        limit + 2,
+        i64::MAX,
+    ] {
+        let ok = n.unsigned_abs() <= limit as u64;
+        let mut batch = Batch::new(None, "test", None, false).unwrap();
+        assert_eq!(batch.received_at(n).is_ok(), ok);
+        assert_eq!(Batch::new(None, "test", Some(n), false).is_ok(), ok);
+        batch
+            .add_field(
+                &format!("sid=fixture-secret; Max-Age={n}; Max-Age=60"),
+                None,
+            )
+            .unwrap();
+        assert_eq!(batch.evaluate(None).is_ok(), ok);
+        assert_eq!(serde_json::to_string(&batch).is_ok(), ok);
+        let mut snapshot: Value =
+            serde_json::from_str(include_str!("../../../fixtures/snapshot-v2.json")).unwrap();
+        snapshot["now"] = json!(n);
+        assert_eq!(Batch::load(&snapshot.to_string()).is_ok(), ok);
+    }
+}

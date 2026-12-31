@@ -283,3 +283,25 @@ pub fn observe_cdp_json(
     let event = serde_json::from_slice(input).map_err(|_| CoreError::InvalidMetadata)?;
     observe_cdp(&event, browser, context)
 }
+
+/// Convert collector events into ordered flow rows. One group is one known
+/// event in wire order, with the same collector sequence on each observation.
+/// Pass all groups together. Never infer the event boundary from the cookie name.
+/// An ambiguous group retains its observations with unknown order.
+pub fn lifecycle_rows(
+    groups: impl IntoIterator<Item = (LifecycleStage, Vec<Observation>)>,
+) -> Vec<LifecycleEvent> {
+    let mut events = Vec::new();
+    let mut previous = None;
+    for (stage, group) in groups {
+        let Some(first) = group.first() else { continue };
+        let sequence = first.sequence;
+        let ordered = sequence > previous && group.iter().all(|row| row.sequence == sequence);
+        previous = previous.max(group.iter().filter_map(|row| row.sequence).max());
+        for mut observation in group {
+            observation.sequence = ordered.then_some(events.len() as u64);
+            events.push(LifecycleEvent { stage, observation });
+        }
+    }
+    events
+}

@@ -13,3 +13,15 @@ versions.update(re.findall(r'^version = "([^"]+)"$', plugin, flags=re.MULTILINE)
 if len(versions) != 1 or not re.search(r'^version = "', plugin, flags=re.MULTILINE):
     raise SystemExit("Workspace and IDE versions must match")
 print("Distribution version", versions.pop())
+
+# The preview channel table is reviewed alongside changes to packaging.
+channels = Path("docs/development/CHANNELS.md").read_text(encoding="utf-8")
+for package in metadata["packages"]:
+    if f'`{package["name"]}`' not in channels or f'`{package["version"]}`' not in channels:
+        raise SystemExit("Update candidate names and versions in CHANNELS.md")
+    if package["publish"] != []:
+        raise SystemExit("Review release permissions before enabling registry publication")
+descriptor = Path("ide/src/main/resources/META-INF/plugin.xml").read_text(encoding="utf-8")
+plugin_id = re.search(r"<id>([^<]+)</id>", descriptor)
+if not plugin_id or f"`{plugin_id[1]}`" not in channels:
+    raise SystemExit("Review plugin identity in CHANNELS.md")
