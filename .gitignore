@@ -9,3 +9,4 @@
 /fuzz/corpus/
 /fuzz/coverage/
 /scripts/node_modules/
+/scripts/__pycache__/

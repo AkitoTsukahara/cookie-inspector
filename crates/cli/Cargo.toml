@@ -1,4 +1,5 @@
 [package]
+exclude = ["/tests/"]
 name = "cookie-inspector-cli"
 description = "Cookie Inspector command-line interface"
 repository = "https://github.com/AkitoTsukahara/cookie-inspector"

@@ -1,18 +1,19 @@
 // Load only the installed private package. Intercept all browser requests locally.
 const {chromium} = require('playwright-core');
 const fs = require('node:fs');
-const path = require('node:path');
+const {createRequire} = require('node:module');
 const assert = require('node:assert/strict');
 async function check() {
   const browser=await chromium.launch();
   try {
     const page=await browser.newPage({serviceWorkers:'block'});
     const prefix='https://app.example.test/';
-    const read=name=>fs.readFileSync(path.join('node_modules/cookie-inspector-wasm/web',name));
+    const resolve=createRequire(process.cwd()+'/consumer.cjs').resolve;
+    const read=name=>fs.readFileSync(resolve('cookie-inspector-wasm/web'+(name.endsWith('.wasm')?'/wasm':'')));
     await page.route('**/*', request=>{
       const url=request.request().url();
       if(url===prefix) return request.fulfill({contentType:'text/html',body:'<!doctype html>'});
-      for(const [name,type] of [['cookie_inspector_wasm.js','text/javascript'],['cookie_inspector_wasm_bg.wasm','application/wasm']]){
+      for(const [name,type] of [['index.js','text/javascript'],['index_bg.wasm','application/wasm']]){
         if(url===prefix+name)return request.fulfill({contentType:type,body:read(name)});
       }
       return request.abort();
@@ -21,7 +22,7 @@ async function check() {
     const input=['../src/fixtures/lifecycle.json','before.json','after.json'].map(f=>fs.readFileSync(f,'utf8'));
     input.push(require('./integer-cases.cjs')(JSON.parse(input[0])));
     const ok=await page.evaluate(async ([flow,before,after,cases])=>{
-      const api=await import('./cookie_inspector_wasm.js');
+      const api=await import('./index.js');
       await api.default();
       for (const n of [Number.MAX_SAFE_INTEGER,Number.MIN_SAFE_INTEGER]) {
         const result=api.inspectWithOptions('sid=demo',undefined,undefined,n);

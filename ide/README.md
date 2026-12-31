@@ -13,6 +13,13 @@ Select **Settings → Plugins → Install Plugin from Disk** and choose the
 matching ZIP from `build/distributions`. A local IDEA installation can be
 selected with `-PlocalIde=/path/to/IDE` (on macOS, use the Contents directory).
 
+For a prebuilt ZIP, use only the Intel Mac build with IDEA 2026.1
+(261.22158.277) on macOS 15.8.5. Verify the ZIP with
+`shasum -a 256 -c filename.zip.sha256` and retain the previous ZIP.
+Install from disk and restart IDEA. If the native helper is unsupported
+or fails, diagnostics may be unavailable. Disable the plugin in Settings,
+restart, uninstall it and reinstall the previous matching ZIP to recover.
+
 ## Use
 
 - Enable **Security → Cookie attributes and policy** in the inspection profile.

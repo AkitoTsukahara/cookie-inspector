@@ -1,38 +1,28 @@
 #!/bin/sh
-# Run after scripts/test-wasm.sh. Build private candidates only.
+# Build and install a private npm candidate. No registry credentials needed.
 set -eu
 root=$(pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-export PATH="$root/target/js-tools/bin:$root/target/js-tools/node_modules/.bin:$PATH"
-version=$(python3 scripts/check-versions.py | awk '{print $NF}')
-mkdir -p "$work"/src "$work"/pkg "$work"/consumer
-tar -chf "$work/source.tar" Cargo.toml Cargo.lock LICENSE THIRD_PARTY.md crates fixtures
-tar -xf "$work/source.tar" -C "$work/src"
-for crate in core report observe engine cli wasm; do cmp LICENSE "$work/src/crates/$crate/LICENSE"; done
-cp LICENSE THIRD_PARTY.md "$work/pkg/"
-cp target/js/cookie_inspector_wasm* "$work/pkg/"
-wasm-bindgen --target web --out-dir "$work/pkg/web" target/wasm32-unknown-unknown/debug/cookie_inspector_wasm.wasm
+export PATH="$root/scripts/node_modules/.bin:$root/target/js-tools/bin:$root/target/js-tools/node_modules/.bin:$PATH"
+line=$(python3 scripts/check-versions.py)
+version=${line##* }
+out="$root/target/candidates/npm"
+mkdir -p "$work/pkg" "$work/consumer" "$work/src/fixtures" "$out"
+cp fixtures/policy.toml fixtures/response.txt fixtures/lifecycle.json "$work/src/fixtures/"
+cargo build --locked --release -p cookie-inspector-wasm --target wasm32-unknown-unknown
+cargo build --locked --release -p cookie-inspector-cli
+wasm=target/wasm32-unknown-unknown/release/cookie_inspector_wasm.wasm
+for target in node web; do
+  mode=$target
+  if [ "$target" = node ]; then mode=nodejs; fi
+  wasm-bindgen --target "$mode" --out-name index --out-dir "$work/pkg/$target" "$wasm"
+done
 echo '{"type":"module"}' > "$work/pkg/web/package.json"
-cat > "$work/pkg/package.json" <<JSON
-{"name":"cookie-inspector-wasm","version":"$version","private":true,"license":"MIT","main":"cookie_inspector_wasm.js","types":"cookie_inspector_wasm.d.ts"}
-JSON
-python3 - "$work" <<'PY'
-import sys,re
-from pathlib import Path
-readme=Path('README.md').read_text()
-app=Path(sys.argv[1])/'consumer'
-(app/'src').mkdir()
-(app/'Cargo.toml').write_text('[package]\nname="consumer"\nversion="0.0.0"\nedition="2024"\n'+re.search(r'```toml\n(.*?)```',readme,re.S)[1])
-(app/'src/main.rs').write_text('fn main(){\n'+re.search(r'```rust\n(.*?)```',readme,re.S)[1]+'\n}')
-PY
+cp crates/wasm/package.json crates/wasm/README.md "$work/pkg/"
+python3 scripts/notices.py "$work/pkg"
 cd "$work/consumer"
-cargo run -q
-sed "s|git = .*, rev = .* }|path = \"../src/crates/core\" }|" Cargo.toml | grep -v '^cookie-inspector-report' > local.toml
-mv local.toml Cargo.toml
-cargo run -q
-cargo install --debug --locked --path ../src/crates/cli --root ../local
-cli=../local/bin/cookie-inspector
+cli="$root/target/release/cookie-inspector"
 "$cli" validate ../src/fixtures/policy.toml
 "$cli" inspect ../src/fixtures/response.txt --url https://app.example.org/login --policy ../src/fixtures/policy.toml | grep -q samesite-none-insecure
 for state in before after; do
@@ -43,24 +33,34 @@ done
 "$cli" diff before.json after.json --format json > diff.json
 "$cli" lifecycle ../src/fixtures/lifecycle.json > flow.json
 if "$cli" diff after.json before.json --fail-on-new-violation --format json > gated.json; then exit 1; else test "$?" -eq 1; fi
-npm pack ../pkg --ignore-scripts --silent
-npm install --ignore-scripts --no-audit --no-fund "./cookie-inspector-wasm-$version.tgz"
-cmp ../pkg/LICENSE node_modules/cookie-inspector-wasm/LICENSE
+npm pack --offline ../pkg --ignore-scripts --silent
+cp "cookie-inspector-wasm-$version.tgz" "$out/"
+PYTHONPATH="$root/scripts" python3 -c 'import sys; from pathlib import Path; from notices import checksum; checksum(Path(sys.argv[1]))' "$out/cookie-inspector-wasm-$version.tgz"
+npm install --offline --ignore-scripts --no-audit --no-fund "./cookie-inspector-wasm-$version.tgz"
+diff -r ../pkg node_modules/cookie-inspector-wasm
+node -e "const assert=require('node:assert/strict');assert.throws(()=>require('cookie-inspector-wasm/node/index.js'),{code:'ERR_PACKAGE_PATH_NOT_EXPORTED'})"
+cat > web.mts <<'JS'
+import init, {inspect} from 'cookie-inspector-wasm/web';
+import {inspect as offline} from 'cookie-inspector-wasm';
+const run = async (input: string): Promise<string> => { await init(); return inspect(input); };
+const nodeResult: string = offline('sid=demo');
+JS
 cat > test.ts <<'JS'
 import {inspectWithOptions} from 'cookie-inspector-wasm';
 const result: string = inspectWithOptions('sid=fixture-secret', 'https://example.org/', undefined, 0, 'static');
 if (JSON.parse(result).evidence !== 'static' || result.includes('fixture-secret')) throw Error();
 JS
-tsc --strict --target es2022 --module node16 test.ts
+tsc --strict --target es2022 --module node16 test.ts web.mts
 node test.js
 node --input-type=module <<'JS'
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import native from 'cookie-inspector-wasm';
-import {initSync,inspect,compare,lifecycle} from 'cookie-inspector-wasm/web/cookie_inspector_wasm.js';
+import {initSync,inspect,compare,lifecycle} from 'cookie-inspector-wasm/web';
 const read = p=>fs.readFileSync(p,'utf8');
-initSync({module:fs.readFileSync('node_modules/cookie-inspector-wasm/web/cookie_inspector_wasm_bg.wasm')});
+initSync({module:fs.readFileSync(new URL(import.meta.resolve('cookie-inspector-wasm/web/wasm')))});
 for (const evaluate of [native.lifecycle, lifecycle]) {
+  assert.throws(()=>evaluate("fixture-secret"), err=>!String(err).includes("fixture-secret"));
   assert.deepEqual(JSON.parse(evaluate(read('../src/fixtures/lifecycle.json'))),JSON.parse(read('flow.json')));
 }
 assert(JSON.parse(read('gated.json')).ci.failed);
@@ -73,6 +73,6 @@ for (const diff of [compare,native.compare]) {
   assert(JSON.parse(data).changes.some(x=>x.change==='resolved_violation'));
 }
 JS
-echo "External Rust, CLI, Node, web module and TypeScript checks passed"
+echo "Release CLI, Node, web module and TypeScript checks passed"
 cmp ../pkg/THIRD_PARTY.md node_modules/cookie-inspector-wasm/THIRD_PARTY.md
 node "$root/scripts/test-web-consumer.cjs"
