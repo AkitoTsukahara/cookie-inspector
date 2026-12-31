@@ -12,6 +12,7 @@ import zipfile
 from notices import host, output, sha
 
 COMMANDS = {
+    "core": [sys.executable, "scripts/test-core-package.py"],
     "crates": [sys.executable, "scripts/test-crates.py"],
     "npm": ["scripts/test-consumers.sh"],
     "cli": [sys.executable, "scripts/test-cli-install.py"],
@@ -72,10 +73,10 @@ def record(channel, folder, revision):
         for name in ("node", "npm", "wasm-bindgen"):
             tools[name] = output(name, "--version")
         archives = [f"cookie-inspector-wasm-{version}.tgz"]
-    elif channel == "crates":
+    elif channel in ("core", "crates"):
         tools["minimum"] = output("rustc", "+1.100.0", "--version")
-        archives = [f"cookie-inspector-{name}-{version}.crate"
-                    for name in ("core", "report", "observe", "engine", "cli")]
+        crates = ("core",) if channel == "core" else ("core", "report", "observe", "engine", "cli")
+        archives = [f"cookie-inspector-{name}-{version}.crate" for name in crates]
     elif channel == "ide":
         tools["java"] = output("java", "--version").splitlines()[0]
         tools["gradle"] = next(line.split("=", 1)[1].split("/")[-1] for line in

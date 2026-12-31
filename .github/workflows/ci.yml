@@ -32,6 +32,7 @@ jobs:
       - run: rustup toolchain install 1.100.0 --profile minimal
       - run: cargo +1.100.0 check --locked --workspace --all-targets
       - run: cargo +stable fetch --locked
+      - run: python3 scripts/rehearse.py core
       - run: python3 scripts/rehearse.py crates
       - run: cargo +stable install --debug --locked cargo-deny --version 0.22.3
       - run: cargo +stable deny --locked check advisories licenses sources
