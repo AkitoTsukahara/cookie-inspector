@@ -63,7 +63,7 @@ internal object Bridge {
             }
             check(process.exitValue() == 0)
             val data = io.get(1, TimeUnit.SECONDS)
-            check(data.size <= 2_097_152)
+            if (data.size > 2_097_152) throw InputLimit()
             return data.toString(Charsets.UTF_8)
         } finally {
             if (process.isAlive) process.destroyForcibly().waitFor()
@@ -72,10 +72,10 @@ internal object Bridge {
 
     fun checkFields(fields: List<String>, policy: String?, cancel: () -> Unit = { ProgressManager.checkCanceled() }): List<List<Diagnostic>> {
         if (fields.size > 256 || fields.any { it.toByteArray().size > 16_384 }) throw InputLimit()
-        val request = Gson().toJson(mapOf("protocol" to 2, "fields" to fields, "policy" to policy))
+        val request = Gson().toJson(mapOf("protocol" to 3, "fields" to fields, "policy" to policy))
         val result = JsonParser.parseString(exchange(request.toByteArray(), cancel = cancel)).asJsonObject
         if (result.get("error")?.asString == "input_limit") throw InputLimit()
-        check(result["protocol"].asInt == 2)
+        check(result["protocol"].asInt == 3)
         if (result.has("error")) throw Failure("policy", result["line"].asInt, result["code"].asString)
         return result.getAsJsonArray("rows").map { row ->
             row.asJsonArray.map { Diagnostic.read(it.asJsonObject) }

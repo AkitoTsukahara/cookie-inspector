@@ -23,3 +23,10 @@ jobs:
       - run: npm ci --prefix scripts --ignore-scripts
       - run: scripts/node_modules/.bin/playwright-core install --with-deps ${{ matrix.engine }}
       - run: node scripts/browser-matrix.cjs ${{ matrix.engine }}
+      - name: Compare local and intercepted HTTP and HTTPS
+        if: success() || failure()
+        shell: bash
+        run: |
+          echo '### Domain and Secure observations' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Stored domains and sent names by case. UNKNOWN indicates a missing control.' >> "$GITHUB_STEP_SUMMARY"
+          node scripts/local-browser.cjs ${{ matrix.engine }} | sed 's/^/    /' | tee -a "$GITHUB_STEP_SUMMARY"

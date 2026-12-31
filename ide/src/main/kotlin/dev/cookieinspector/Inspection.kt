@@ -46,7 +46,7 @@ private fun extractLiterals(file: PsiFile): List<Pair<TextRange, String>> {
 }
 
 internal data class Hit(val range: TextRange, val text: String, val rules: Set<String>,
-                        val unknown: Boolean, val violation: Boolean = false)
+                        val unknown: Boolean, val violation: Boolean = false, val states: Set<String> = emptySet(), val suppressedOnly: Boolean = false)
 
 private fun policyFor(file: PsiFile): Pair<PsiFile?, String> {
     if (file.name == POLICY) return file to POLICY
@@ -128,8 +128,16 @@ internal class Work(
             literals.zip(rows).mapNotNull { (literal, messages) ->
                 if (messages.isEmpty()) null else Hit(literal.first,
                     messages.joinToString(" • ") { it.render() } + " | " + label,
-                    messages.map { it.rule }.toSet(), messages.any { it.verdict == "unknown" },
-                    messages.any { it.verdict == "violation" })
+                    messages.map { it.rule }.toSet(), messages.any { !it.parsed || (!it.suppressed && it.verdict == "unknown") },
+                    messages.any { it.parsed && !it.suppressed && it.verdict == "violation" },
+                    messages.mapNotNull {
+                        when {
+                            !it.parsed -> "unparsed"
+                            it.suppressed -> "suppressed"
+                            it.exception != null -> "inactive"
+                            else -> null
+                        }
+                    }.toSet(), messages.all { it.suppressed })
             }
         } catch (_: Obsolete) { emptyList() }
         catch (e: ProcessCanceledException) { throw e }
@@ -172,7 +180,8 @@ class CookieInspection : LocalInspectionTool(), ExternalAnnotatorBatchInspection
             if (!file.isValid || !result.revision.current()) emptyArray()
             else result.hits.map { hit ->
                 manager.createProblemDescriptor(file, hit.range, hit.text,
-                    if (hit.violation) ProblemHighlightType.GENERIC_ERROR_OR_WARNING
+                    if (hit.suppressedOnly) ProblemHighlightType.INFORMATION
+                    else if (hit.violation) ProblemHighlightType.GENERIC_ERROR_OR_WARNING
                     else ProblemHighlightType.WEAK_WARNING, false)
             }.toTypedArray()
         }.executeSynchronously()
@@ -189,13 +198,17 @@ internal class CookieAnnotator : ExternalAnnotator<Work, Checked>() {
     override fun apply(file: PsiFile, annotationResult: Checked, holder: AnnotationHolder) {
         if (!file.isValid || !annotationResult.revision.current()) return
         for (hit in annotationResult.hits) {
-            val severity = if (hit.violation) HighlightSeverity.WARNING else HighlightSeverity.WEAK_WARNING
+            val severity = when {
+                hit.suppressedOnly -> HighlightSeverity.INFORMATION
+                hit.violation -> HighlightSeverity.WARNING
+                else -> HighlightSeverity.WEAK_WARNING
+            }
             holder.newAnnotation(severity, hit.text).range(hit.range).create()
         }
     }
 }
 
-private val ruleIds by lazy {
+internal val ruleIds by lazy {
     requireNotNull(PolicyCompletion::class.java.getResourceAsStream("/cookie-rules.txt")).bufferedReader().use { it.readLines() }
 }
 

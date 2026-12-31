@@ -426,6 +426,34 @@ fn opt_in_gates_and_exit_codes() {
     run(&["inspect", "--fail-on-policy"], missing, 2);
     run(&["diff", &good, &policy, new], "", 2);
     fs::write(&policy,format!("{declaration}\n[[suppress]]\nrule='secure-missing'\ncookie='sid'\nreason='fixture-secret'\n[[suppress]]\nrule='policy-secure'\ncookie='sid'\nreason='fixture-secret'")).unwrap();
+    let suppressed = run(
+        &[
+            "inspect",
+            "--format",
+            "json",
+            "--url",
+            URL,
+            "--policy",
+            &policy,
+            "--fail-on-policy",
+            "--fail-on",
+            "high",
+        ],
+        missing,
+        0,
+    );
+    let suppressed: Value = serde_json::from_str(&suppressed).unwrap();
+    assert_eq!(
+        suppressed["ci"],
+        serde_json::json!({"failed":false,"reasons":[]})
+    );
+    assert!(
+        suppressed["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|row| row["suppressed"] == true)
+    );
     let report = gate(&good, &bad, new, 0);
     assert!(report["changes"].to_string().contains("new_violation"));
     gate(&good, &bad, "--fail-on-policy", 0);
@@ -522,5 +550,61 @@ fn exact_json_time_and_age_boundaries() {
         } else {
             assert!(result.is_empty() && snapshot.is_empty());
         }
+    }
+}
+
+#[test]
+fn gates_explain_json_and_reject_duplicate_values() {
+    for (key, value) in [
+        ("--fail-on", "high"),
+        ("--format", "json"),
+        ("--now", "0"),
+        ("--policy", "fixture-secret"),
+        ("--url", URL),
+        ("--scope", "sample"),
+        ("--evidence", "static"),
+        ("--fetch", URL),
+    ] {
+        run(&["inspect", key, value, key, value], "", 2);
+    }
+    for args in [
+        &["inspect", "--fail-on", "high", "--fail-on", "critical"][..],
+        &["inspect", "--fail-on-weakening"],
+        &["inspect", "--fail-on-new-violation"],
+        &["diff", "--fail-on", "high", "a", "b"],
+        &["inspect", "--fetch", URL, "--url", URL],
+    ] {
+        run(args, "", 2);
+    }
+    let inspect = |options: &[&str], input, code| {
+        let mut args = vec!["inspect", "--format", "json", "--url", URL];
+        args.extend_from_slice(options);
+        serde_json::from_str::<Value>(&run(&args, input, code)).unwrap()
+    };
+    let field = "sid=fixture-secret; SameSite=None; HttpOnly";
+    assert!(inspect(&[], field, 0).get("ci").is_none());
+    for (options, input, reasons) in [
+        (
+            &["--fail-on", "high"][..],
+            field,
+            serde_json::json!(["threshold"]),
+        ),
+        (&["--fail-on", "critical"], field, serde_json::json!([])),
+        (
+            &["--fail-on-unknown"],
+            "sid=fixture-secret; Secure; SameSite=Lax",
+            serde_json::json!(["unknown"]),
+        ),
+        (
+            &["--fail-on", "high", "--fail-on-unknown"],
+            "Cookie:sid=fixture-secret\nsid=fixture-secret; SameSite=None",
+            serde_json::json!(["threshold", "unknown"]),
+        ),
+    ] {
+        let failed = !reasons.as_array().unwrap().is_empty();
+        assert_eq!(
+            inspect(options, input, i32::from(failed))["ci"],
+            serde_json::json!({"failed":failed,"reasons":reasons})
+        );
     }
 }

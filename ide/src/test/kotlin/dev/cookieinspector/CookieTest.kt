@@ -261,4 +261,55 @@ class CookieTest : BasePlatformTestCase() {
         val partial = Report.render("""{"schema_version":1,"complete":false,"findings":[{"line":3}]}""")
         assertTrue("L3" in partial && message("partial") in partial)
     }
+
+    fun testReportBudgetsAndGateDetails() {
+        val base = """{"schema_version":1,"findings":[],"evidence":"static"}"""
+        for (n in listOf(Report.MAX_BYTES - 1, Report.MAX_BYTES, Report.MAX_BYTES + 1)) {
+            val outcome = runCatching { Report.render(base.padEnd(n)) }
+            if (n <= Report.MAX_BYTES) assertTrue("CI | UNKNOWN" in outcome.getOrThrow())
+            else assertTrue(outcome.exceptionOrNull() is ReportLimit)
+        }
+        val below = """{"schema_version":1,"findings":[""" + List(1024) {
+            """{"name":"s:id","rule":"secure-missing","basis":"${"A".repeat(2200)}"}"""
+        }.joinToString() + "]}"
+        assertTrue(below.length > 2_097_152)
+        assertEquals(1024,Report.render(below).lines().count { "secure-missing" in it })
+        val wide = """{"schema_version":1,"findings":[],"unused":"あ"}"""
+        assertTrue(runCatching { Report.render(wide.padEnd(Report.MAX_BYTES)) }.exceptionOrNull() is ReportLimit)
+        val many = """{"schema_version":1,"findings":[""" + List(8193) { "{}" }.joinToString() + "]}"
+        assertTrue(runCatching { Report.render(many) }.exceptionOrNull() is ReportLimit)
+        val text = Report.render("""{"schema_version":1,"complete":false,"rejected_count":1,
+          "ci":{"failed":true,"reasons":["threshold","unknown","fixture-secret"]},
+          "suppressions":[{"rule":"secure-missing","matches":0,"status":"active"},
+          {"rule":"policy-secure","matches":1,"status":"time_unknown"}],
+          "findings":[{"name":"s:id","value":"fixture-secret"},{"name":"sid=fixture-secret"}]}""")
+        assertTrue(text, "s:id" in text && "fixture-secret" !in text && "CI | FAIL | threshold, unknown" in text)
+        assertTrue(text, "unmatched" in text && message("inactive") in text && message("partial") in text)
+        val diff = Report.render("""{"schema_version":1,"changes":[],"blockers":[],"ci":{"failed":false,"reasons":[]}}""")
+        assertTrue("CI | PASS" in diff)
+    }
+
+    fun testStaticExceptionStatesAndRejectedInput() {
+        val config = "version=1\n[[suppress]]\nrule='samesite-none-insecure'\ncookie='s:id'\nreason='fixture-secret'"
+        myFixture.addFileToProject(POLICY,config)
+        val field = "s:id=fixture-secret; SameSite=None"
+        val file = myFixture.addFileToProject("status.txt","Set-Cookie: $field\nSet-Cookie: Cookie:sid=fixture-secret")
+        myFixture.enableInspections(CookieInspection())
+        myFixture.configureFromExistingVirtualFile(file.virtualFile)
+        val annotations = myFixture.doHighlighting().mapNotNull { it.description }.joinToString()
+        assertTrue(message("suppressed") in annotations && message("unparsed") in annotations)
+        assertFalse("fixture-secret" in annotations)
+        val hits = analyze(file)
+        assertEquals(2,hits.size)
+        assertTrue("suppressed" in hits[0].states)
+        assertTrue(hits[1].unknown && "unparsed" in hits[1].states)
+        for(hit in hits) {
+            assertEquals("Set-Cookie",hit.range.substring(file.text))
+            assertFalse(hit.text.contains("fixture-secret"))
+            val row = ResultRow(file.virtualFile,"status.txt",hit.range.startOffset,hit.rules,hit.unknown,states=hit.states)
+            assertTrue(message(hit.states.single()) in row.toString())
+        }
+        val timed = Bridge.checkFields(listOf(field),config+"\nexpires='2030-01-01'").single()
+        assertTrue(timed.any { !it.suppressed && it.exception=="time_unknown" && message("inactive") in it.render() })
+    }
 }

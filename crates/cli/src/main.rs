@@ -166,16 +166,18 @@ impl Args {
                     a.fetch = k == "--fetch";
                 }
                 "--evidence" if a.evidence.is_none() => a.evidence = Some(val()?),
-                "--scope" => a.scope = Some(val()?),
-                "--policy" => a.policy = Some(val()?),
-                "--format" => a.format = Some(val()?),
-                "--now" => a.now = Some(val()?.parse().map_err(|_| Error::Usage)?),
+                "--scope" if a.scope.is_none() => a.scope = Some(val()?),
+                "--policy" if a.policy.is_none() => a.policy = Some(val()?),
+                "--format" if a.format.is_none() => a.format = Some(val()?),
+                "--now" if a.now.is_none() => {
+                    a.now = Some(val()?.parse().map_err(|_| Error::Usage)?)
+                }
                 "--saved" => a.saved = true,
                 "--fail-on-new-violation" => a.new_violation = true,
                 "--fail-on-weakening" => a.weakening = true,
                 "--fail-on-policy" => a.fail_policy = true,
                 "--fail-on-unknown" => a.unknown = true,
-                "--fail-on" => {
+                "--fail-on" if a.fail.is_none() => {
                     a.fail = Some(match val()?.as_str() {
                         "info" => Severity::Info,
                         "low" => Severity::Low,
@@ -449,7 +451,9 @@ fn run() -> Result<(String, bool)> {
         failures.push("policy_violation")
     }
     let output = match format {
-        "json" if a.fail_policy => gated_json(result.json(), &failures),
+        "json" if a.fail_policy || a.fail.is_some() || a.unknown => {
+            gated_json(result.json(), &failures)
+        }
         "json" => result.json().to_string(),
         "sarif" => match a.files.first().filter(|file| !a.saved && *file != "-") {
             Some(file) => result.sarif_for_file(file, &lines),

@@ -173,13 +173,22 @@ selected condition is met. Errors still exit 2.
 
 | Option | Condition |
 | --- | --- |
+| `inspect --fail-on LEVEL` | An unsuppressed general violation at or above LEVEL |
+| `inspect --fail-on-unknown` | An unsuppressed unknown general check or a rejected field |
 | `diff --fail-on-new-violation` | New unsuppressed general violation, including one on an added key |
 | `diff --fail-on-weakening` | Observed attribute weakening, independently of rule suppression |
 | `diff --fail-on-unknown` | Comparison blocker, unknown change or unobserved key |
 | `inspect` or `diff` with `--policy FILE --fail-on-policy` | Any current unsuppressed policy violation, including a continuing one |
 
-With a diff gate or `--fail-on-policy`, JSON includes `ci.failed` and
-`ci.reasons`. The changes still describe the underlying inventory, including
+With any gate, `--format json` includes `ci.failed` and `ci.reasons`.
+Without gates, or in older output, a missing `ci` conveys no CI decision.
+For example, `cookie-inspector inspect fields.txt --format json --fail-on high --fail-on-unknown`
+can return both `threshold` and `unknown`. A passing gate returns an empty
+list. Check the exit code first because exit 2 has no report. When migrating
+scripts, supply each option that takes a value only once. Duplicate values
+now exit 2, including repeated thresholds. Boolean flags are idempotent.
+
+The changes still describe the underlying inventory, including
 suppressed violations. Unknown comparisons alone never constitute new
 violations. An explicitly supplied policy checks the current snapshot even
 when comparison is blocked.

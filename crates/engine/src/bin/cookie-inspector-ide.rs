@@ -16,9 +16,10 @@ struct Request {
 fn evaluate(request: Request) -> Option<Value> {
     let structured = match request.protocol {
         None | Some(1) => false,
-        Some(2) => true,
+        Some(2 | 3) => true,
         _ => return None,
     };
+    let detailed = request.protocol == Some(3);
     if request.fields.len() > MAX_FIELDS || request.fields.iter().any(|s| s.len() > MAX_FIELD_BYTES)
     {
         return Some(json!({"error":"input_limit"}));
@@ -32,16 +33,25 @@ fn evaluate(request: Request) -> Option<Value> {
     let mut results = Vec::new();
     for field in &request.fields {
         let mut batch = Batch::new(None, "editor", None, false).ok()?;
-        if batch.add_field(field, None).is_err() {
+        if detailed {
+            batch.add_bytes(field.as_bytes(), None).ok()?;
+        } else if batch.add_field(field, None).is_err() {
             results.push(if structured {json!([{"rule":"invalid-field","severity":"low","verdict":"unknown","claim":"static","basis":"Set-Cookie","reason":"invalid_field"}])} else {json!(["static | UNKNOWN | invalid field"])});
             continue;
         }
-        let analysis = batch.evaluate(policy.as_ref()).ok()?;
+        let analysis = match batch.evaluate(policy.as_ref()) {
+            Ok(a) => a,
+            Err(_) if detailed => {
+                results.push(json!([{"rule":"invalid-field","severity":"low","verdict":"unknown","claim":"static","basis":"Set-Cookie","reason":"invalid_field","parsed":false}]));
+                continue;
+            }
+            Err(_) => return None,
+        };
         if structured {
             let findings: Vec<_> = analysis
                 .rows
                 .iter()
-                .filter(|r| !r.suppressed)
+                .filter(|r| detailed || !r.suppressed)
                 .map(|r| {
                     let mut row = cookie_inspector_report::finding_json(&r.finding, false);
                     row.as_object_mut().unwrap().retain(|key, _| {
@@ -58,6 +68,11 @@ fn evaluate(request: Request) -> Option<Value> {
                                 | "source"
                         )
                     });
+                    if detailed {
+                        row["parsed"] = json!(batch.is_complete());
+                        row["suppressed"] = json!(r.suppressed);
+                        row["exception_status"] = json!(r.exception_status);
+                    }
                     row
                 })
                 .collect();

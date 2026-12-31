@@ -32,10 +32,11 @@ with tempfile.TemporaryDirectory() as temp:
             binary = Path(temp)/name
             binary.write_bytes(z.read(path))
             binary.chmod(0o700)
-        request = json.dumps({"protocol":2,"fields":["sid=fixture-secret; SameSite=None"]}).encode()
-        response = subprocess.check_output([str(binary)],input=request,timeout=10,cwd=temp)
-        assert b"fixture-secret" not in response
-        assert any(r["rule"]=="samesite-none-insecure" for r in json.loads(response)["rows"][0])
+        for protocol in (2, 3):
+            request = json.dumps({"protocol":protocol,"fields":["sid=fixture-secret; SameSite=None"]}).encode()
+            response = subprocess.check_output([str(binary)],input=request,timeout=10,cwd=temp)
+            assert b"fixture-secret" not in response
+            assert any(r["rule"]=="samesite-none-insecure" for r in json.loads(response)["rows"][0])
         binary.unlink()
         print(target, stage, "helper passed")
     shutil.rmtree(folder)
