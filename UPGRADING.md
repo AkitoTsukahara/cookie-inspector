@@ -6,8 +6,8 @@
 
 | 利用方法 | 導入と動作確認 | 更新と撤回時の復旧 |
 |---|---|---|
-| Rust 1.100 以上 | [Git 固定例](README.md) の依存を Cargo.toml に追加し、解析例を main 関数内で実行。samesite-absent を確認 | 関連 crate の rev をまとめて更新しテスト。戻すときは Cargo.toml と Cargo.lock を一緒に復元し cargo test --locked |
-| CLI | [ソース導入例](README.md) または [Intel Mac 用 ZIP](docs/CLI-ARCHIVE.md) を利用。ZIP は macOS 15.8.5 が検証対象。展開後 chmod +x cookie-inspector を実行し、例のコマンドを ./cookie-inspector に置き換える | 旧版を残して別ディレクトリに導入。修正前後の diff で解消を確認して PATH を切り替える。問題があれば以前の PATH に戻し --version と同じ例を再確認 |
+| Rust 1.100 以上 | [Git 固定例](README.ja.md) の依存を Cargo.toml に追加し、解析例を src/main.rs で実行。samesite-none-insecure を確認 | 関連 crate の rev をまとめて更新しテスト。戻すときは Cargo.toml と Cargo.lock を一緒に復元し cargo test --locked |
+| CLI | [ソース導入例](QUICKSTART.ja.md) または [Intel Mac 用 ZIP](docs/CLI-ARCHIVE.md) を利用。ZIP は macOS 15.8.5 が検証対象。展開後 chmod +x cookie-inspector を実行し、例のコマンドを ./cookie-inspector に置き換える | 旧版を残して別ディレクトリに導入。修正前後の diff で解消を確認して PATH を切り替える。問題があれば以前の PATH に戻し --version と同じ例を再確認 |
 | Node.js 24 / Chromium 161 | 手元のファイルを npm install --ignore-scripts ./cookie-inspector-wasm-0.1.0.tgz で導入。[JS ガイド](crates/wasm/README.md) の inspect で samesite-none-insecure を確認。Web は init 完了後に実行 | 新しいアプリ用ディレクトリで検証。戻すときは以前の tarball、package.json、package-lock.json を復元し npm ci --ignore-scripts。JS・型・Wasm は同じ版に揃える |
 | IntelliJ IDEA 261.22158.277、Intel Mac、macOS 15.8.5 | [IDE ガイド](ide/README.md) の画面で対応 ZIP をディスクから導入し再起動。テキストに `Set-Cookie: sid=demo; SameSite=None` を記入し、Tools → Review Cookie Inspector Findings で該当行を確認 | 旧 ZIP を保管し更新後に再起動。同じ行で再検査。失敗時は無効化、再起動、削除後に旧 ZIP を導入し直す |
 
@@ -21,7 +21,7 @@ This preview uses source or verified local files. No registry download is requir
 
 | Interface | Install and check | Update and recover |
 |---|---|---|
-| Rust 1.100+ | Copy the [pinned dependencies](README.md) into Cargo.toml. Run the parser example inside main and check for samesite-absent | Update all related revisions together. Restore both Cargo.toml and Cargo.lock and run cargo test --locked to roll back |
+| Rust 1.100+ | Copy the [pinned dependencies](README.md) into Cargo.toml. Run the example in src/main.rs and check for samesite-none-insecure | Update all related revisions together. Restore both Cargo.toml and Cargo.lock and run cargo test --locked to roll back |
 | CLI | Follow the [source quickstart](QUICKSTART.md) or the [ZIP instructions](docs/CLI-ARCHIVE.md) for Intel macOS 15.8.5. Check that the diff resolves samesite-none-insecure | Install beside the old directory. Switch PATH after testing. Restore the old PATH and repeat --version and the diff if withdrawn |
 | Node.js 24 / Chromium 161 | Install a local tarball using the [JS guide](crates/wasm/README.md). Wait for Web initialization. Check inspect on the example below for samesite-none-insecure | Test in a fresh app. Restore the previous tarball, package.json and package-lock.json together and run npm ci --ignore-scripts. Keep JS, declarations and Wasm together |
 | IDEA 261.22158.277 on Intel macOS 15.8.5 | [Install from disk](ide/README.md), restart and enter `Set-Cookie: sid=demo; SameSite=None` in a text file. Check the line in Tools → Review Cookie Inspector Findings | Keep the old ZIP, restart and repeat after updating. Disable, restart and uninstall a broken update before reinstalling the old ZIP |

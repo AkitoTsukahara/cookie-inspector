@@ -13,7 +13,7 @@ app = Path(sys.argv[1])
 readme = Path("README.md").read_text()
 package = '[package]\nname="consumer"\nversion="0.0.0"\nedition="2024"\n'
 (app / 'Cargo.toml').write_text(package + re.search(r'```toml\n(.*?)```', readme, re.S)[1])
-(app / 'src/main.rs').write_text('fn main(){\n' + '\n'.join('{'+block+'}' for block in re.findall(r'```rust\n(.*?)```', readme, re.S)) + '\n}')
+(app / 'src/main.rs').write_text(re.search(r'```rust\n(.*?)```', readme, re.S)[1])
 with (app / "candidate").open("w") as manifest:
     manifest.write(package + '[dependencies]\nhttp="1"\nserde_json="1"\n')
     for crate in ("core", "observe", "engine", "report"):

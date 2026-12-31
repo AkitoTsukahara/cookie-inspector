@@ -3,7 +3,7 @@ from pathlib import Path
 import re
 from urllib.parse import urlsplit
 
-docs = [Path(p) for p in ("README.md", "QUICKSTART.md", "UPGRADING.md", "SECURITY.md", "ide/README.md")]
+docs = [Path(p) for p in ("QUICKSTART.ja.md", "QUICKSTART.md", "README.md", "README.ja.md", "UPGRADING.md", "SECURITY.md", "ide/README.md")]
 docs.extend(Path("crates").glob("*/README.md"))
 for page in docs:
     for href in re.findall(r'\[[^\]]+\]\(([^)]+)\)', page.read_text(encoding="utf-8")):
@@ -19,4 +19,8 @@ for page in docs:
 
 examples = [re.search(r'```sh\n(.*?)```', page.read_text(encoding="utf-8"), re.S)[1] for page in docs[:2]]
 assert examples[0] == examples[1] and "cookie-inspector diff before.json after.json" in examples[0]
+for language in ("rust", "toml"):
+    blocks = [re.findall(r"```" + language + r"\n(.*?)```", page.read_text(encoding="utf-8"), re.S)
+              for page in docs[2:4]]
+    assert blocks[0] and blocks[0] == blocks[1], language
 print("Guide paths, anchors and bilingual commands checked")
