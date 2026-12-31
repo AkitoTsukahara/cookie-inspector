@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Cookie Inspector — Set-Cookie を Rust でオフライン解析。Try an interactive HTTP cookie example and start using the Rust library.">
+<title>Cookie Inspector — Set-Cookie for Rust</title>
+<link rel="icon" href="./mark.svg">
+<link rel="stylesheet" href="./style.css">
+<script defer src="./guide.js"></script>
+</head>
+<body>
+<header><nav class="wrap">
+<a class="brand" href="#top"><img src="./mark.svg" width="32" height="32" alt="">Cookie Inspector</a>
+<a class="jump" href="#demo" data-en="Playground">デモ</a>
+<a class="jump" href="#start" data-en="Quickstart">使い方</a>
+<button id="lang" type="button">English</button>
+<a class="repo" href="https://github.com/AkitoTsukahara/cookie-inspector">GitHub ↗</a>
+</nav></header>
+<main class="wrap" id="top">
+<section class="hero">
+<div>
+<div class="eyebrow"><span></span> RUST LIBRARY &nbsp; / &nbsp; PREVIEW</div>
+<h1 data-en="Inspect cookies.&#10;Keep values private.">Cookie の属性を、&#10;値を残さずに診断。</h1>
+<p data-en="Check Set-Cookie headers for missing attributes and compare changes in Rust. Runs offline with no dependencies by default.">Set-Cookie の指定漏れや、修正前後の違いを調べる Rust ライブラリ。既定の外部依存はゼロ。オフラインで動作します。</p>
+<div class="actions"><a class="primary" href="#demo" data-en="Try the demo ↓">デモを試す ↓</a><a class="secondary" href="#start" data-en="Start with Rust →">Rust で始める →</a></div>
+</div>
+<img src="./inspect.svg" width="490" height="366" alt="">
+</section>
+<section id="demo">
+<div class="kicker">01 &nbsp; / &nbsp; PLAYGROUND</div>
+<h2 data-en="What changes when you add Secure?">Secure を付けると何が変わる？</h2>
+<p data-en="Toggle attributes on a sample HTTPS response. This demo uses four precomputed results and never reads your cookies.">HTTPS 応答のサンプルで属性を切り替えてみましょう。4通りの診断結果をあらかじめ用意しており、ブラウザの Cookie にはアクセスしません。</p>
+<div class="panel">
+<div class="left">
+<div class="bar"><b data-en="Response header">レスポンスヘッダー</b><button id="reset" type="button" data-en="↺ Reset">↺ リセット</button></div>
+<div class="terminal"><span>Set-Cookie:</span><br>sid=demo; HttpOnly;<br>SameSite=<strong id="mode">None</strong><strong id="suffix"></strong></div>
+<div class="controls"><label><input type="checkbox" id="secure"><i></i>Secure</label><label>SameSite <select id="same"><option>None</option><option>Lax</option></select></label></div>
+</div>
+<div class="result" aria-live="polite" aria-atomic="true">
+<div class="bar"><b data-en="Diagnosis">診断結果</b><span id="severity"></span></div>
+<h3 id="verdict"></h3><code id="rule"></code><p id="explain"></p>
+</div>
+</div>
+<noscript>Enable JavaScript to try the example. The Rust guide below works without it.</noscript>
+</section>
+<section id="start">
+<div class="kicker">02 &nbsp; / &nbsp; QUICKSTART</div>
+<h2 data-en="Run your first check">最初の診断を実行する</h2>
+<p data-en="Use Git and Rust 1.100 or later. The preview is installed from a pinned Git commit. Only cookie-inspector-core is needed.">Rust 1.100 以上と Git を用意してください。プレビュー版は Git から取得します。必要なのは cookie-inspector-core だけです。</p>
+<div class="snippet"><div class="bar"><b>Cargo.toml</b><button type="button" data-copy="toml" data-en="Copy">コピー</button></div><pre><code id="toml">[dependencies]
+cookie-inspector-core = { git = "https://github.com/AkitoTsukahara/cookie-inspector.git", rev = "37e64bf19968211d7f92accc893317878196452e" }</code></pre></div>
+<div class="snippet"><div class="bar"><b>src/main.rs</b><button type="button" data-copy="rust" data-en="Copy">コピー</button></div><pre><code id="rust">use cookie_inspector_core::{diagnose_issued, parse_set_cookie, DiagnosisContext, ParseContext};
+
+fn main() {
+    let field = "sid=demo; HttpOnly; SameSite=None";
+    let cookie = parse_set_cookie(field, &ParseContext::default()).unwrap();
+
+    for finding in diagnose_issued(&cookie, &DiagnosisContext::default()) {
+        if finding.rule_id == "samesite-none-insecure" {
+            println!("{}", finding.rule_id);
+        }
+    }
+}</code></pre></div>
+<p data-en="Run cargo run. The example prints samesite-none-insecure. Add ; Secure to the field and rerun it. The example filters for that one rule, so the second run prints nothing.">cargo run を実行すると samesite-none-insecure と表示されます。末尾に ; Secure を追加して再実行すると、この例で絞り込んだ指摘が消えます。</p>
+</section>
+<section id="concept">
+<div class="kicker">03 &nbsp; / &nbsp; EVIDENCE</div>
+<h2 data-en="What does a header prove?">ヘッダーから分かること</h2>
+<div class="steps">
+<article><b>01 / Issued</b><h3 data-en="The server issued it">サーバーが発行した</h3><p data-en="Check the attributes in the response. A deletion instruction alone cannot prove logout.">応答に含まれる属性を調べます。削除指示だけではログアウトの完了は確認できません。</p></article>
+<article><b>02 / Stored</b><h3 data-en="The browser stored it">ブラウザが保存した</h3><p data-en="Storage needs separate browser evidence. Without it, keep the result unknown.">保存の成否はブラウザで別途観測します。証拠が足りないときは判定不能として扱います。</p></article>
+<article><b>03 / Sent</b><h3 data-en="A request included it">リクエストで送信した</h3><p data-en="Check the actual request in context. The presence of a stored cookie is insufficient.">保存されていても毎回送られるとは限りません。送信先や条件とあわせてリクエストを確認します。</p></article>
+</div>
+<p data-en="The parser keeps metadata such as value length. Names, paths and domains can be sensitive. Keep real headers out of logs and reports.">解析結果には値の長さなどが残ります。名前・パス・ドメインも機密情報になり得ます。ログや報告に実際のヘッダーを含めないでください。</p>
+</section>
+<section class="more">
+<h2 data-en="Explore the guides">目的別ガイド</h2>
+<a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/crates/core/README.md" data-en="Rust · Policy and comparison ↗">Rust · ポリシーと差分の検査 ↗</a>
+<a id="cli" href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/QUICKSTART.ja.md" data-en="CLI · Check a fix ↗">CLI · 修正前後を比較する ↗</a>
+<a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/crates/wasm/README.md">JavaScript / WebAssembly ↗</a>
+<a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/ide/README.md">IntelliJ IDEA ↗</a>
+</section>
+</main>
+<footer class="wrap"><b>Cookie Inspector</b><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/LICENSE">MIT License</a><a data-en="Report privately ↗" href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/SECURITY.md">非公開で報告する ↗</a></footer>
+</body></html>

@@ -2,7 +2,7 @@ import json
 import re
 
 def quickstarts(root, dest, run):
-    for guide in ["README.md", "QUICKSTART.md"]:
+    for guide in ["QUICKSTART.ja.md", "QUICKSTART.md"]:
         examples = re.findall(r"printf '%s\\n' '([^']+)' > (before|after).txt",
                               (root / guide).read_text(encoding="utf-8"))
         assert [label for _, label in examples] == ["before", "after"]

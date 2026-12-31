@@ -24,7 +24,7 @@ subprocess.run(["cargo", "build", "--locked", "--release", "-p", "cookie-inspect
 files = notices("cookie-inspector-cli", target)
 files["INSTALL.md"] = Path("docs/CLI-ARCHIVE.md").read_bytes()
 files[name] = (Path("target/release") / name).read_bytes()
-for guide in ["README.md", "QUICKSTART.md", "UPGRADING.md", "crates/cli/README.md"]:
+for guide in ["README.md", "README.ja.md", "QUICKSTART.ja.md", "QUICKSTART.md", "UPGRADING.md", "crates/cli/README.md"]:
     files["CLI.md" if guide.startswith("crates") else guide] = packaged_guide(guide)
 with tempfile.TemporaryDirectory(dir=out) as staging:
     staged = Path(staging) / archive.name
