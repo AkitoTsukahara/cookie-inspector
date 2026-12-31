@@ -473,3 +473,46 @@ fn locations_and_recovery_never_echo_source() {
     run(&["validate", path], "", 0);
     fs::remove_file(&file).unwrap();
 }
+
+#[test]
+fn exact_json_time_and_age_boundaries() {
+    let limit = (1_i64 << 53) - 1;
+    for n in [
+        i64::MIN,
+        -limit - 1,
+        -limit,
+        -limit + 1,
+        limit,
+        limit + 1,
+        limit + 2,
+        i64::MAX,
+    ] {
+        let ok = n.unsigned_abs() <= limit as u64;
+        let rc = if ok { 0 } else { 2 };
+        let result = run(
+            &["inspect", "--format", "json", "--now", &n.to_string()],
+            "sid=fixture-secret",
+            rc,
+        );
+        let snapshot = run(
+            &["inspect", "--format", "snapshot"],
+            &format!("sid=fixture-secret; Max-Age={n}"),
+            rc,
+        );
+        if ok {
+            assert_eq!(
+                serde_json::from_str::<Value>(&result).unwrap()["reference_time"],
+                n
+            );
+            assert_eq!(
+                cookie_inspector_engine::Batch::load(&snapshot)
+                    .unwrap()
+                    .cookies[0]
+                    .max_age_seconds,
+                Some(n)
+            );
+        } else {
+            assert!(result.is_empty() && snapshot.is_empty());
+        }
+    }
+}

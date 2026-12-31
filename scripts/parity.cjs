@@ -229,3 +229,61 @@ for(const bad of [{...flow,schema_version:2},{...flow,value:'fixture-secret'},
   assert.throws(()=>lifecycle(JSON.stringify(bad)),e=>!String(e).includes('fixture-secret'));
 }
 console.log('Lifecycle CLI and Wasm reports match.');
+
+{
+  const {spawnSync} = require('node:child_process');
+  const api = require('../target/js/cookie_inspector_wasm.js');
+  function rejectFlow(data) {
+    const input = JSON.stringify(data);
+    const p = spawnSync('target/debug/cookie-inspector',['lifecycle'],{input,encoding:'utf8'});
+    assert.equal(p.status,2);
+    assert(!(p.stdout+p.stderr).includes('fixture-secret'));
+    assert.throws(()=>api.lifecycle(input), e=>!String(e).includes('fixture-secret'));
+  }
+  for (const domain of ['127.0.0.1','[::1]','xn--bcher-kva.example']) {
+    verifyFlow(f=>{
+      Object.assign(f.target,{domain,name:'s:id',partition:{Key:'top-a'}});
+      f.events[0].key={unresolved:'s:id'};
+      f.events[1].key={...f.target};
+    },'key_incomplete');
+  }
+  for (const domain of ['fixture-secret..test','127.1','[0:0:0:0:0:0:0:1]','Example.org','-bad.test']) {
+    const f=structuredClone(flow);
+    rejectFlow({...f,target:{...f.target,domain}});
+    f.events[1].key={...f.target,domain};
+    rejectFlow(f);
+  }
+  for (const key of [{unresolved:'fixture-secret,b'}, {...flow.target,name:'a,b'},
+                     {...flow.target,partition:{Key:''}}]) {
+    const f=structuredClone(flow);
+    f.events[1].key=key;
+    rejectFlow(f);
+  }
+  verifyFlow(f=>{f.events[2].sequence=2;},'sequence_unknown');
+  verifyFlow(f=>{f.events[2].sequence=2;},'storage_blocked');
+  verifyFlow(f=>{f.events[2].sequence=1; f.events[2].key={...f.target,name:'other'};},'deletion_issued');
+
+  for (const [method,data,ok] of require('./integer-cases.cjs')(flow)) {
+    const args=method==='lifecycle'?['lifecycle']:['inspect','--format','json'];
+    const p=spawnSync('target/debug/cookie-inspector',args,{input:data,encoding:'utf8'});
+    assert.equal(p.status,ok?0:2);
+    assert(!(p.stdout+p.stderr).includes('fixture-secret'));
+    if(ok) assert.deepEqual(JSON.parse(api[method](data)),JSON.parse(p.stdout));
+    else assert.throws(()=>api[method](data),e=>!String(e).includes('fixture-secret'));
+  }
+}
+
+{
+  const {inspectWithOptions} = require('../target/js/cookie_inspector_wasm.js');
+  for(const n of [Number.MAX_SAFE_INTEGER,Number.MIN_SAFE_INTEGER]) {
+    const output=inspectWithOptions('sid=fixture-secret',url,undefined,n);
+    assert.equal(JSON.parse(output).reference_time,n);
+    assert(!output.includes('fixture-secret'));
+    assert.throws(()=>inspectWithOptions('sid=fixture-secret',url,undefined,n+Math.sign(n)));
+  }
+  const legacy=JSON.parse(readFileSync('fixtures/snapshot-v1-null.json','utf8'));
+  const newer=readFileSync('fixtures/snapshot-v2.json','utf8');
+  assert.equal(JSON.parse(compare(JSON.stringify(legacy),newer)).schema_version,1);
+  const raw=newer.replace('"now":null','"now":9007199254740993');
+  assert.throws(()=>compare(raw,newer));
+}

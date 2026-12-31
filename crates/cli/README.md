@@ -201,3 +201,12 @@ JSON to `cookie-inspector lifecycle -`. See the [input guide](../../docs/LIFECYC
 The command reports observations as JSON and exits 0 for a valid flow,
 including an incomplete one. A deletion instruction does not establish
 browser removal or server-side revocation.
+
+## Integer limits and older files
+
+Reference times, expiry timestamps and Max-Age must fit the inclusive
+range −9007199254740991 to 9007199254740991. This applies to all parsed
+occurrences, including an earlier Max-Age overridden by another one.
+The CLI rejects out-of-range inputs with exit 2, including saved metadata.
+Keep the original file and use a compatible reader for historical data.
+Do not round values or edit the schema number to force an import.

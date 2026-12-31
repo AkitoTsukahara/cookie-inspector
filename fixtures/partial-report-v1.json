@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "complete": false,
+  "rejected_count": 1,
+  "evidence": "static",
+  "cookies": [
+    {
+      "expires_unix_seconds": null,
+      "key": null,
+      "max_age_seconds": null,
+      "metadata": {
+        "attributes": [
+          "EmptyDomain"
+        ],
+        "is_deletion": false,
+        "name": "sid",
+        "nameless_prefix_spoof": false,
+        "value_length_octets": 14
+      },
+      "oversized_attributes": 0,
+      "oversized_pair": false
+    },
+    null
+  ]
+}

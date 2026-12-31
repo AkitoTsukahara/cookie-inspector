@@ -19,9 +19,23 @@ async function check() {
     });
     await page.goto(prefix);
     const input=['../src/fixtures/lifecycle.json','before.json','after.json'].map(f=>fs.readFileSync(f,'utf8'));
-    const ok=await page.evaluate(async ([flow,before,after])=>{
+    input.push(require('./integer-cases.cjs')(JSON.parse(input[0])));
+    const ok=await page.evaluate(async ([flow,before,after,cases])=>{
       const api=await import('./cookie_inspector_wasm.js');
       await api.default();
+      for (const n of [Number.MAX_SAFE_INTEGER,Number.MIN_SAFE_INTEGER]) {
+        const result=api.inspectWithOptions('sid=demo',undefined,undefined,n);
+        if(JSON.parse(result).reference_time!==n)return false;
+        try {api.inspectWithOptions('sid=demo',undefined,undefined,n+Math.sign(n));return false;}
+        catch(e){if(String(e).includes('sid=demo'))return false;}
+      }
+      for(const [method,data,ok] of cases){
+        let result;
+        try { result=api[method](data); }
+        catch(e){ if(ok || String(e).includes('fixture-secret'))return false; continue; }
+        if(!ok || result.includes('fixture-secret'))return false;
+        if(method==='inspect' && BigInt(JSON.parse(result).cookies[0].max_age_seconds)!==BigInt(data.split('Max-Age=')[1]))return false;
+      }
       return JSON.parse(api.lifecycle(flow)).records.some(r=>r.kind==='deletion_issued') &&
         JSON.parse(api.compare(before,after)).changes.some(r=>r.change==='resolved_violation') &&
         JSON.parse(api.inspect('sid=demo; SameSite=None')).findings.some(r=>r.rule==='samesite-none-insecure');

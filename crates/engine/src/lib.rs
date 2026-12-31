@@ -131,10 +131,60 @@ pub struct Batch {
     schema_version: u32,
     pub origin: Option<Origin>,
     pub scope: Label,
+    #[serde(serialize_with = "write_time")]
     pub now: Option<i64>,
     pub policy_version: Option<u32>,
     pub issued: bool,
+    #[serde(serialize_with = "write_cookies")]
     pub cookies: Vec<ParsedCookie>,
+}
+
+const MAX_SAFE_INTEGER: u64 = (1 << 53) - 1;
+
+fn safe_integer(value: i64) -> bool {
+    value.unsigned_abs() <= MAX_SAFE_INTEGER
+}
+
+// Check all occurrences, including values superseded by a later attribute.
+fn safe_numbers(cookie: &ParsedCookie) -> bool {
+    cookie.max_age_seconds.is_none_or(safe_integer)
+        && cookie.expires_unix_seconds.is_none_or(safe_integer)
+        && cookie
+            .metadata
+            .value_length_octets
+            .is_none_or(|n| n as u64 <= MAX_SAFE_INTEGER)
+        && cookie.oversized_attributes as u64 <= MAX_SAFE_INTEGER
+        && cookie
+            .metadata
+            .attributes
+            .iter()
+            .flatten()
+            .all(|a| match a {
+                Attribute::MaxAgeSeconds(Some(n)) | Attribute::ExpiresUnixSeconds(Some(n)) => {
+                    safe_integer(*n)
+                }
+                _ => true,
+            })
+}
+
+fn write_time<S: serde::Serializer>(
+    time: &Option<i64>,
+    serializer: S,
+) -> std::result::Result<S::Ok, S::Error> {
+    if !time.is_none_or(safe_integer) {
+        return Err(serde::ser::Error::custom("unsupported reference time"));
+    }
+    time.serialize(serializer)
+}
+
+fn write_cookies<S: serde::Serializer>(
+    cookies: &[ParsedCookie],
+    serializer: S,
+) -> std::result::Result<S::Ok, S::Error> {
+    if !cookies.iter().all(safe_numbers) {
+        return Err(serde::ser::Error::custom("unsupported metadata integer"));
+    }
+    cookies.serialize(serializer)
 }
 
 fn uses_empty_domain(c: &ParsedCookie) -> bool {
@@ -156,6 +206,9 @@ impl Batch {
         now: Option<i64>,
         issued: bool,
     ) -> Result<Self> {
+        if !now.is_none_or(safe_integer) {
+            return Err(Error::Input);
+        }
         Ok(Self {
             rejected: Rejected::default(),
             lines: vec![],
@@ -176,7 +229,7 @@ impl Batch {
 
     /// Called at the transport boundary before reading any fields.
     pub fn received_at(&mut self, seconds: i64) -> Result<()> {
-        if !self.cookies.is_empty() || !self.is_complete() {
+        if !safe_integer(seconds) || !self.cookies.is_empty() || !self.is_complete() {
             return Err(Error::Input);
         }
         if self.now.is_none() {
@@ -273,17 +326,18 @@ impl Batch {
         }
         let mut batch: Self = serde_json::from_str(s).map_err(|_| Error::Snapshot)?;
         let host = batch.origin.as_ref().map(|origin| origin.host.as_str());
-        if batch.schema_version
-            != (if batch.cookies.iter().any(uses_empty_domain) {
-                2
-            } else {
-                SCHEMA_VERSION
-            })
+        if !batch.now.is_none_or(safe_integer)
+            || batch.schema_version
+                != (if batch.cookies.iter().any(uses_empty_domain) {
+                    2
+                } else {
+                    SCHEMA_VERSION
+                })
             || batch.cookies.len() > MAX_FIELDS
             || batch
                 .cookies
                 .iter()
-                .any(|c| !c.consistent_with_response(host, batch.now))
+                .any(|c| !safe_numbers(c) || !c.consistent_with_response(host, batch.now))
         {
             return Err(Error::Snapshot);
         }
@@ -292,6 +346,9 @@ impl Batch {
     }
 
     pub fn evaluate(&self, settings: Option<&Settings>) -> Result<Analysis> {
+        if !self.now.is_none_or(safe_integer) || !self.cookies.iter().all(safe_numbers) {
+            return Err(Error::Input);
+        }
         let origin = self.origin.as_ref();
         let mut inv = Inventory::new(
             self.scope.clone(),

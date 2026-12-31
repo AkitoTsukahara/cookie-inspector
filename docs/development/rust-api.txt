@@ -91,6 +91,7 @@ pub struct Snapshot { pub schema_version: u32, pub scope: Label, pub policy_vers
 pub struct Source { pub name: Label, pub version: Label, }
 [observe]
 pub fn cdp_partition( site: &str, cross_site_ancestor: bool, ) -> Result<Partition, CoreError>
+pub fn lifecycle_rows( groups: impl IntoIterator<Item = (LifecycleStage, Vec<Observation>)>, ) -> Vec<LifecycleEvent>
 pub fn observe_cdp( event: &Value, browser: &Source, context: &Context, ) -> Result<Vec<Observation>, CoreError>
 pub fn observe_cdp_json( input: &[u8], browser: &Source, context: &Context, ) -> Result<Vec<Observation>, CoreError>
 pub fn observe_cdp_scoped( event: &Value, browser: &Source, context: &Context, request_id: &str, keys: &[Option<CookieKey>], sequence: u64, ) -> Result<Vec<Observation>, CoreError>

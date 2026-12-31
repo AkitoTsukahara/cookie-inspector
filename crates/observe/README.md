@@ -58,3 +58,14 @@ Supply the port as well as scheme and host for origin-specific policies.
 A missing key prevents correlation. Browser-only evidence and observations
 without their original parse cannot establish issued checks. Inspect
 `Assessment::unknown` even when no findings are returned.
+
+### Ordering browser observations
+
+Pass each confirmed event to `lifecycle_rows` as a separate
+`(LifecycleStage, Vec<Observation>)` group in collection order. Each group
+has one collector sequence number, shared by all rows in wire order.
+Use a single increasing counter across responses and browsers. The adapter
+assigns consecutive row numbers for use by `inspect_lifecycle` and the JSON
+flow's `sequence` field. Missing, mixed, repeated or decreasing event numbers
+leave the affected group's order unknown. Never group rows by cookie name
+or infer order by sorting independent browser counters.

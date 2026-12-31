@@ -26,3 +26,8 @@ Use `inventory_json` and `comparison_json` for structured output, or
 A policy draft lists unique names with purpose set to `TODO`. Review
 origins and requirements before adopting any rule. Names containing a
 wildcard are commented out to avoid expanding a literal match.
+
+Native Rust inventories can contain 64-bit lifetimes. When exporting them
+directly to JavaScript, check the range before converting to a JS number
+or use an integer-preserving JSON reader. The CLI and WebAssembly engine
+reject integers outside the JavaScript safe range.

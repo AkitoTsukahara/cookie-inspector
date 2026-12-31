@@ -59,3 +59,9 @@ const input = require('node:fs').readFileSync('fixtures/lifecycle.json', 'utf8')
 const report = JSON.parse(lifecycle(input));
 console.log(report.records.map(record => record.kind));
 ```
+
+Times, Max-Age and flow sequence numbers must be safe integers. Sequence
+numbers must also be nonnegative. Out-of-range numbers throw an error.
+Pass the original JSON text directly to `compare` or `lifecycle`. When
+building an object in JavaScript, check `Number.isSafeInteger` before
+serialization. Precision lost in an earlier conversion cannot be recovered.

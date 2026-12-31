@@ -75,3 +75,5 @@ CI の OS 別結果は実行ホスト限定。未検証 CPU、他の IDE、ク�
 通常 PR と Dependabot で stable と 1.100.0 を確認する。cargo-deny 0.22.3 の advisories、licenses、sources を本体と fuzz で実行する。検証用 npm は high 以上の audit とロック内のライセンスを確認する。Gradle と外部バイナリーは別途手動確認する。現時点で例外なし。例外が必要な場合は対象と版、根拠、担当、期限、解消条件を追跡 Issue と設定に明記し、期限前に削除または再審査する。
 
 PSL 更新時は生成元の前後の rules.txt を比較し、THIRD_PARTY.md の版・日付・リンクと scripts/check-psl.py の判定例を更新する。追加・削除、ワイルドカード、例外、private 区分の影響を PR に残す。
+
+第四段階の経路別の候補名、依存、権限確認と保留条件は [初回配布の候補](CHANNELS.md) を参照。

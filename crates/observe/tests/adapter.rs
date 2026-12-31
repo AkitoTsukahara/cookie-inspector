@@ -260,3 +260,47 @@ fn assessment_preserves_gaps_and_size_evidence() {
     assert!(assessment.checks().is_empty());
     assert!(!format!("{result:?}").contains("xxxxxxxx"));
 }
+
+#[test]
+fn collector_event_order_and_wire_order_are_separate() {
+    let key = CookieKey {
+        name: Label::cookie_name("sid").unwrap(),
+        domain: Label::new("app.example.org").unwrap(),
+        host_only: true,
+        path: Label::cookie_path("/").unwrap(),
+        partition: Partition::Unpartitioned,
+    };
+    let row = json!({"cookie":{"name":"sid","domain":"app.example.org","path":"/","value":"fixture-secret"},"blockedReasons":["SameSiteLax"]});
+    let event = json!({"method":"Network.requestWillBeSentExtraInfo","params":{"requestId":"test","associatedCookies":[row,row]}});
+    let group = |name, sequence| {
+        let browser = Source {
+            name: Label::new(name).unwrap(),
+            version: Label::new("test").unwrap(),
+        };
+        (
+            LifecycleStage::Refresh,
+            observe_cdp_scoped(
+                &event,
+                &browser,
+                &Context::default(),
+                "test",
+                &[Some(key.clone()), Some(key.clone())],
+                sequence,
+            )
+            .unwrap(),
+        )
+    };
+    for (seq, ordered) in [(6, false), (7, false), (8, true)] {
+        let events = lifecycle_rows([group("A", 7), group("B", seq)]);
+        assert_eq!(events[0].observation.sequence, Some(0));
+        assert_eq!(events[1].observation.sequence, Some(1));
+        assert_eq!(events[2].observation.sequence, ordered.then_some(2));
+        let report =
+            cookie_inspector_report::lifecycle_json(&events, &key, None, Coverage::Partial);
+        let text = report.to_string();
+        assert_eq!(text.contains("sequence_unknown"), !ordered);
+        assert_eq!(text.matches("send_excluded").count(), 4);
+        assert_eq!(text.matches("SameSite").count(), 4);
+        assert!(!text.contains("fixture-secret"));
+    }
+}
