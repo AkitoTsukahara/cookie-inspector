@@ -29,3 +29,7 @@ CLI の保存 JSON は Batch 形式であり、旧版も Batch::load で検証�
 - `python3 scripts/check-rules.py --update` で利用者資料と IDE の候補を更新する。CI は ID の一意性と発行箇所との対応を確認する。
 - `cargo +stable doc --locked --no-deps --workspace --lib` の後に `python3 scripts/check-api.py` で公開宣言と固有メソッドを比較する。差分を確認し、意図した変更に限り `--update` で rust-api.txt を更新する。型の削除や改名時には古い rustdoc 出力を残さない。トレイト実装や挙動の互換性は別途テストする。
 - workspace テスト後に `scripts/test-rust-api.sh` で README の固定 Git 版、同じ例の候補版、詳細観測例を別プロジェクトで実行する。旧保存形式と IDE プロトコルは engine の compat テストで検証する。
+
+### 空の Domain の移行
+
+公開 enum に `Attribute::EmptyDomain` を追加した。網羅的な match には分岐が必要で、既存の固定リビジョンから更新する際のソース互換性に影響する。空は最後なら host-only、`Domain(None)` は不正または旧形式で識別不能。両者とも重複数に含む。旧 Batch の null から空を推測しない。読み手を先に更新し、必要なベースラインだけ元の合成入力から再作成する。Batch v2 を v1 に書き換えない。表示 JSON の schema は 1 のまま。診断 ID の追加により CI の結果は変わり得る。公開済みの 0.x を置き換える場合は次の minor で扱う。

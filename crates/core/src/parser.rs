@@ -36,6 +36,10 @@ impl ParsedCookie {
         let mut partitioned = false;
         for attr in attrs {
             match attr {
+                Attribute::EmptyDomain => {
+                    host_only = true;
+                    domain_label = host.and_then(host_label);
+                }
                 Attribute::Domain(d) => {
                     if d.as_ref()
                         .is_some_and(|v| domain(v.as_str()).as_ref() != Some(v))
@@ -136,6 +140,7 @@ fn attribute(name: &str, value: &str) -> Attribute {
         "secure" => Attribute::Secure,
         "httponly" => Attribute::HttpOnly,
         "partitioned" => Attribute::Partitioned,
+        "domain" if value.is_empty() => Attribute::EmptyDomain,
         "domain" => Attribute::Domain(domain(value.strip_prefix('.').unwrap_or(value))),
         "path" => Attribute::Path(if value.starts_with('/') {
             Label::cookie_path(value).ok()
@@ -200,6 +205,10 @@ pub fn parse_set_cookie(input: &str, ctx: &ParseContext<'_>) -> Result<ParsedCoo
         }
         let attr = attribute(trim(k), v);
         match &attr {
+            Attribute::EmptyDomain => {
+                host_only = true;
+                effective_domain = ctx.host.and_then(host_label);
+            }
             Attribute::Domain(d) => {
                 host_only = false;
                 effective_domain = d.clone();

@@ -10,9 +10,12 @@ import com.intellij.openapi.vfs.newvfs.BulkFileListener
 import com.intellij.openapi.vfs.newvfs.events.*
 import java.util.concurrent.atomic.AtomicBoolean
 
+internal val policyGeneration = java.util.concurrent.atomic.AtomicLong()
+
 class PolicyChanges : BulkFileListener, DocumentListener {
     private val queued = AtomicBoolean()
     private fun refresh() {
+        policyGeneration.incrementAndGet()
         if (!queued.compareAndSet(false, true)) return
         ApplicationManager.getApplication().invokeLater {
             queued.set(false)

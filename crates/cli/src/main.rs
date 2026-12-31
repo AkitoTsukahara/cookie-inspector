@@ -1,7 +1,9 @@
 use cookie_inspector_core::{
     Change, Comparison, FindingSource, MAX_INPUT_BYTES, Severity, Verdict,
 };
-use cookie_inspector_engine::{Analysis, Batch, Error, ResponseUrl, Result, validate};
+use cookie_inspector_engine::{
+    Analysis, Batch, Error as EngineError, ResponseUrl, Settings, validate_located,
+};
 use cookie_inspector_report::{comparison_json, comparison_text, policy_draft};
 use std::{
     env, fs,
@@ -9,6 +11,105 @@ use std::{
     process::ExitCode,
     time::Duration,
 };
+
+// Only closed codes and positions cross the command boundary.
+#[derive(Clone, Copy)]
+enum Error {
+    Engine(EngineError),
+    Read,
+    Limit(Option<usize>),
+    Field(Option<usize>),
+    Config(usize, &'static str),
+    Usage,
+    Snapshot,
+    Input,
+    Fetch,
+}
+type Result<T> = std::result::Result<T, Error>;
+impl From<EngineError> for Error {
+    fn from(e: EngineError) -> Self {
+        Self::Engine(e)
+    }
+}
+impl Error {
+    fn message(self) -> String {
+        let location = |n: Option<usize>| n.map_or_else(String::new, |n| format!("line {n}: "));
+        match self {
+            Self::Config(n, code) => {
+                let kind = match code {
+                    "syntax" | "duplicate" => "syntax",
+                    "limit" => "limit",
+                    _ => "semantic",
+                };
+                let hint = match code {
+                    "origin" => "use an HTTP(S) origin without credentials or path",
+                    "max_lifetime" => "use a duration such as 12h",
+                    "expires" => "use a valid YYYY-MM-DD date",
+                    "key" => "check supported TOML keys",
+                    "rule" | "id" => "check the rule ID and remove overlapping overrides",
+                    "version" => "use a positive integer",
+                    "limit" => "reduce the number of declarations",
+                    _ => "check TOML syntax and policy requirements",
+                };
+                format!("policy {kind} line {n} [{code}]: {hint}")
+            }
+            Self::Read => "read: check that the input exists and is readable".into(),
+            Self::Field(n) => format!(
+                "{}input syntax: supply one UTF-8 Set-Cookie field per line",
+                location(n)
+            ),
+            Self::Limit(n) => format!(
+                "{}limit: use at most 1 MiB, 256 fields and 16384 bytes per field",
+                location(n)
+            ),
+            Self::Snapshot => "metadata: check the JSON format, version and size".into(),
+            Self::Input => "input: check Set-Cookie fields and response URL".into(),
+            Self::Usage => EngineError::Usage.message().into(),
+            Self::Fetch => EngineError::Fetch.message().into(),
+            Self::Engine(e) => e.message().into(),
+        }
+    }
+}
+
+fn policy(path: &str) -> Result<Settings> {
+    let bytes = read_bytes(open(path)?)?;
+    let input = std::str::from_utf8(&bytes).map_err(|e| {
+        Error::Config(
+            1 + bytes[..e.valid_up_to()]
+                .iter()
+                .filter(|&&b| b == b'\n')
+                .count(),
+            "syntax",
+        )
+    })?;
+    validate_located(input).map_err(|(line, code)| Error::Config(line, code))
+}
+
+fn open(path: &str) -> Result<fs::File> {
+    fs::File::open(path).map_err(|_| Error::Read)
+}
+
+fn field_error(input: &[u8]) -> Error {
+    let mut first = None;
+    let mut count = 0;
+    for (i, raw) in input.split_inclusive(|b| *b == b'\n').enumerate() {
+        let bytes = raw
+            .strip_suffix(b"\n")
+            .map_or(raw, |s| s.strip_suffix(b"\r").unwrap_or(s));
+        if bytes.len() > cookie_inspector_core::MAX_FIELD_BYTES {
+            return Error::Limit(Some(i + 1));
+        }
+        if bytes.iter().all(|b| matches!(b, b' ' | b'\t')) {
+            continue;
+        }
+        first.get_or_insert(i + 1);
+        count += 1;
+        if count > cookie_inspector_core::MAX_FIELDS {
+            return Error::Limit(Some(i + 1));
+        }
+    }
+    Error::Field(first)
+}
 
 const HELP: &str =
     "cookie-inspector inspect [FILE|-] [--url URL | --fetch URL] [--saved] [--scope ID]
@@ -143,7 +244,7 @@ impl Args {
             for h in response.headers().get_all("set-cookie") {
                 bytes += h.as_bytes().len();
                 if bytes > MAX_INPUT_BYTES {
-                    return Err(Error::Input);
+                    return Err(Error::Limit(None));
                 }
                 batch.add_bytes(h.as_bytes(), path)?;
             }
@@ -153,36 +254,34 @@ impl Args {
             return Ok((batch, vec![]));
         }
         let input = match self.files.first().map(String::as_str) {
-            None | Some("-") => read_bytes(io::stdin().lock(), Error::Input)?,
-            Some(file) => read_bytes(
-                fs::File::open(file).map_err(|_| Error::Input)?,
-                Error::Input,
-            )?,
+            None | Some("-") => read_bytes(io::stdin().lock())?,
+            Some(file) => read_bytes(open(file)?)?,
         };
-        let lines = batch.add_input_bytes(&input, path)?;
+        let lines = batch
+            .add_input_bytes(&input, path)
+            .map_err(|_| field_error(&input))?;
         Ok((batch, lines))
     }
 }
 
-fn read_bytes(reader: impl Read, error: Error) -> Result<Vec<u8>> {
+fn read_bytes(reader: impl Read) -> Result<Vec<u8>> {
     let mut text = Vec::new();
     reader
         .take(MAX_INPUT_BYTES as u64 + 1)
         .read_to_end(&mut text)
-        .map_err(|_| error)?;
+        .map_err(|_| Error::Read)?;
     if text.len() > MAX_INPUT_BYTES {
-        return Err(error);
+        return Err(Error::Limit(None));
     }
     Ok(text)
 }
 
 fn read_file(path: &str, error: Error) -> Result<String> {
-    String::from_utf8(read_bytes(fs::File::open(path).map_err(|_| error)?, error)?)
-        .map_err(|_| error)
+    String::from_utf8(read_bytes(open(path)?)?).map_err(|_| error)
 }
 
 fn load(path: &str) -> Result<Batch> {
-    Batch::load(&read_file(path, Error::Snapshot)?)
+    Batch::load(&read_file(path, Error::Snapshot)?).map_err(Error::from)
 }
 
 fn policy_violation(result: &Analysis) -> bool {
@@ -243,6 +342,31 @@ fn run() -> Result<(String, bool)> {
         .collect::<Result<Vec<_>>>()?
         .into_iter();
     let cmd = args.next().ok_or(Error::Usage)?;
+    let version = concat!("cookie-inspector ", env!("CARGO_PKG_VERSION"));
+    if matches!(cmd.as_str(), "--version" | "-V") {
+        return Ok((version.into(), false));
+    }
+    if args.len() == 1 && matches!(cmd.as_str(), "inspect" | "validate" | "diff" | "lifecycle") {
+        match args.as_slice()[0].as_str() {
+            "--version" | "-V" => return Ok((version.into(), false)),
+            "--help" | "-h" => {
+                let help = match cmd.as_str() {
+                    "validate" => {
+                        "cookie-inspector validate POLICY.toml\nCheck policy syntax, rules and expiry dates."
+                    }
+                    "lifecycle" => {
+                        "cookie-inspector lifecycle [FLOW.json|-]\nRead one schema 1 flow and emit JSON."
+                    }
+                    "diff" => {
+                        "cookie-inspector diff BEFORE.json AFTER.json [--policy FILE] [--format text|json]\n--fail-on-new-violation --fail-on-weakening --fail-on-policy --fail-on-unknown"
+                    }
+                    _ => HELP,
+                };
+                return Ok((help.into(), false));
+            }
+            _ => {}
+        }
+    }
     if matches!(cmd.as_str(), "--help" | "-h" | "help") {
         return Ok((HELP.into(), false));
     }
@@ -252,8 +376,7 @@ fn run() -> Result<(String, bool)> {
             return Err(Error::Usage);
         }
         let input = if file == "-" {
-            String::from_utf8(read_bytes(io::stdin().lock(), Error::Snapshot)?)
-                .map_err(|_| Error::Snapshot)?
+            String::from_utf8(read_bytes(io::stdin().lock())?).map_err(|_| Error::Snapshot)?
         } else {
             read_file(&file, Error::Snapshot)?
         };
@@ -264,18 +387,14 @@ fn run() -> Result<(String, bool)> {
         if args.next().is_some() {
             return Err(Error::Usage);
         }
-        validate(&read_file(&file, Error::Policy)?)?;
+        policy(&file)?;
         return Ok(("valid policy".into(), false));
     }
     let a = Args::parse(args)?;
     if a.fail_policy && a.policy.is_none() || cmd != "diff" && (a.new_violation || a.weakening) {
         return Err(Error::Usage);
     }
-    let settings = a
-        .policy
-        .as_ref()
-        .map(|p| validate(&read_file(p, Error::Policy)?))
-        .transpose()?;
+    let settings = a.policy.as_ref().map(|p| policy(p)).transpose()?;
     let format = a.format.as_deref().unwrap_or("text");
     if cmd == "diff" {
         if a.files.len() != 2

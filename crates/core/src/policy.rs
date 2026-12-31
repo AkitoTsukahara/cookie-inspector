@@ -220,13 +220,15 @@ impl Policy {
             result.findings.push(make(kind.id(), verdict));
         };
         let req = &rule.require;
-        let domain = attrs.iter().rev().find_map(|a| {
-            if let Attribute::Domain(v) = a {
-                Some(v.as_ref())
-            } else {
-                None
-            }
-        });
+        let domain = attrs
+            .iter()
+            .rev()
+            .find_map(|a| match a {
+                Attribute::EmptyDomain => Some(None),
+                Attribute::Domain(v) => Some(Some(v.as_ref())),
+                _ => None,
+            })
+            .flatten();
         for (kind, expected, actual) in [
             (
                 Check::Secure,

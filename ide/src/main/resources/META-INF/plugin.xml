@@ -5,6 +5,7 @@
   <description>Inspect literal Set-Cookie fields offline, validate a cookie policy and review metadata reports. Browser storage and delivery require separate observations.</description>
   <depends>com.intellij.modules.platform</depends>
   <extensions defaultExtensionNs="com.intellij">
+    <externalAnnotator language="" implementationClass="dev.cookieinspector.CookieAnnotator"/>
     <localInspection shortName="CookieInspector" displayName="Cookie attributes and policy"
       groupName="Security" enabledByDefault="true" level="WARNING"
       implementationClass="dev.cookieinspector.CookieInspection"/>

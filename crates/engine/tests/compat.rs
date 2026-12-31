@@ -45,6 +45,16 @@ fn protocols_and_locations() {
         ("version=1\nversion=2", 2, "duplicate"),
         ("# comment\nversion=0", 2, "version"),
         (
+            "version=1\n[[cookie]]\nmatch='sid'\npurpose='session'\norigin='fixture-secret'",
+            5,
+            "origin",
+        ),
+        (
+            "version=1\n[[cookie]]\nmatch='sid'\npurpose='session'\n[cookie.require]\nmax_lifetime='fixture-secret'",
+            6,
+            "max_lifetime",
+        ),
+        (
             "version=1\n[[suppress]]\nrule='secure-missing'\ncookie='sid'\nreason='fixture-secret'\nexpires='2026-02-30'",
             6,
             "expires",

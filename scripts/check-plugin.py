@@ -28,6 +28,7 @@ with tempfile.TemporaryDirectory() as temp:
             path = f"native/{target}/{name}"
             assert [entry for entry in z.namelist() if entry.startswith("native/") and not entry.endswith("/")] == [path]
             assert b"dev.cookieinspector" in z.read("META-INF/plugin.xml")
+            assert z.read("META-INF/THIRD_PARTY.md") == Path("THIRD_PARTY.md").read_bytes()
             binary = Path(temp)/name
             binary.write_bytes(z.read(path))
             binary.chmod(0o700)

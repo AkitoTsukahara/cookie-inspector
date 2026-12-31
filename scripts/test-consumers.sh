@@ -7,10 +7,10 @@ trap 'rm -rf "$work"' EXIT
 export PATH="$root/target/js-tools/bin:$root/target/js-tools/node_modules/.bin:$PATH"
 version=$(python3 scripts/check-versions.py | awk '{print $NF}')
 mkdir -p "$work"/src "$work"/pkg "$work"/consumer
-tar -chf "$work/source.tar" Cargo.toml Cargo.lock LICENSE crates fixtures
+tar -chf "$work/source.tar" Cargo.toml Cargo.lock LICENSE THIRD_PARTY.md crates fixtures
 tar -xf "$work/source.tar" -C "$work/src"
 for crate in core report observe engine cli wasm; do cmp LICENSE "$work/src/crates/$crate/LICENSE"; done
-cp LICENSE "$work/pkg/"
+cp LICENSE THIRD_PARTY.md "$work/pkg/"
 cp target/js/cookie_inspector_wasm* "$work/pkg/"
 wasm-bindgen --target web --out-dir "$work/pkg/web" target/wasm32-unknown-unknown/debug/cookie_inspector_wasm.wasm
 echo '{"type":"module"}' > "$work/pkg/web/package.json"
@@ -41,6 +41,8 @@ for state in before after; do
   printf 'sid=fixture-secret; SameSite=None; HttpOnly%s\n' "$flags" | "$cli" inspect --url https://example.org/ --format snapshot > "$state.json"
 done
 "$cli" diff before.json after.json --format json > diff.json
+"$cli" lifecycle ../src/fixtures/lifecycle.json > flow.json
+if "$cli" diff after.json before.json --fail-on-new-violation --format json > gated.json; then exit 1; else test "$?" -eq 1; fi
 npm pack ../pkg --ignore-scripts --silent
 npm install --ignore-scripts --no-audit --no-fund "./cookie-inspector-wasm-$version.tgz"
 cmp ../pkg/LICENSE node_modules/cookie-inspector-wasm/LICENSE
@@ -55,9 +57,13 @@ node --input-type=module <<'JS'
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import native from 'cookie-inspector-wasm';
-import {initSync,inspect,compare} from 'cookie-inspector-wasm/web/cookie_inspector_wasm.js';
+import {initSync,inspect,compare,lifecycle} from 'cookie-inspector-wasm/web/cookie_inspector_wasm.js';
 const read = p=>fs.readFileSync(p,'utf8');
 initSync({module:fs.readFileSync('node_modules/cookie-inspector-wasm/web/cookie_inspector_wasm_bg.wasm')});
+for (const evaluate of [native.lifecycle, lifecycle]) {
+  assert.deepEqual(JSON.parse(evaluate(read('../src/fixtures/lifecycle.json'))),JSON.parse(read('flow.json')));
+}
+assert(JSON.parse(read('gated.json')).ci.failed);
 const input='sid=fixture-secret; SameSite=None';
 assert.equal(native.inspect(input),inspect(input));
 for (const diff of [compare,native.compare]) {
@@ -68,3 +74,5 @@ for (const diff of [compare,native.compare]) {
 }
 JS
 echo "External Rust, CLI, Node, web module and TypeScript checks passed"
+cmp ../pkg/THIRD_PARTY.md node_modules/cookie-inspector-wasm/THIRD_PARTY.md
+node "$root/scripts/test-web-consumer.cjs"

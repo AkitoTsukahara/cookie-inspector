@@ -4,6 +4,7 @@ description = "Observe HTTP response cookie metadata and selected browser events
 repository = "https://github.com/AkitoTsukahara/cookie-inspector"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 

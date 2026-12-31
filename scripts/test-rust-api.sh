@@ -24,5 +24,7 @@ cargo +stable run --quiet
 mv candidate Cargo.toml
 cp "$root/Cargo.lock" Cargo.lock
 cargo +stable run --quiet --offline
+mkdir fixtures
+cp "$root/fixtures/lifecycle.json" fixtures/
 cp "$root/examples/response.rs" src/main.rs
 cargo +stable run --quiet --offline

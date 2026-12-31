@@ -4,6 +4,7 @@ description = "Render cookie metadata inventories and comparisons as JSON and te
 repository = "https://github.com/AkitoTsukahara/cookie-inspector"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 

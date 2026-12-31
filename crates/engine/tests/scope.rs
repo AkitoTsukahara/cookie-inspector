@@ -66,11 +66,7 @@ fn suffix_list_and_domain_attributes() {
             "Domain=example.org.",
             vec!["domain-invalid", "domain-mismatch"],
         ),
-        (
-            "app.example.org",
-            "Domain=",
-            vec!["domain-invalid", "domain-mismatch"],
-        ),
+        ("app.example.org", "Domain=", vec!["domain-empty"]),
         (
             "app.example.org",
             "Domain=org; Domain=example.org",
@@ -211,7 +207,7 @@ fn verified_repairs_require_live_comparable_fields() {
             "domain-duplicate",
         ),
         (
-            "id=x; Domain=; Domain=app.example.org",
+            "id=x; Domain=bad..example; Domain=app.example.org",
             "id=x; Domain=app.example.org",
             "domain-invalid",
         ),
@@ -255,6 +251,103 @@ fn verified_repairs_require_live_comparable_fields() {
                     .flatten()
                     .any(|d| d.change == Change::ResolvedViolation)
             );
+        }
+    }
+}
+
+#[test]
+fn empty_domain_is_distinct_and_legacy_null_is_not_reinterpreted() {
+    for (attrs, host_only) in [
+        ("Domain=", true),
+        ("Domain=example.org; Domain=", true),
+        ("Domain=; Domain=example.org", false),
+    ] {
+        let mut b = Batch::new(Some("https://app.example.org/"), "root", None, true).unwrap();
+        b.add_field(&format!("sid=fixture-secret; {attrs}"), Some("/"))
+            .unwrap();
+        let key = b.cookies[0].key.as_ref().unwrap();
+        assert_eq!(key.host_only, host_only);
+        assert_eq!(
+            key.domain.as_str(),
+            if host_only {
+                "app.example.org"
+            } else {
+                "example.org"
+            }
+        );
+        let settings=validate("version=1\n[[cookie]]\nmatch='sid'\npurpose='session'\n[cookie.require]\nhost_only=true").unwrap();
+        let report = b.evaluate(Some(&settings)).unwrap();
+        assert_eq!(
+            report
+                .rows
+                .iter()
+                .any(|r| r.finding.rule_id == "policy-host-only"),
+            !host_only
+        );
+        let mut snapshot = serde_json::to_value(&b).unwrap();
+        assert_eq!(snapshot["schema_version"], 2);
+        assert!(!snapshot.to_string().contains("fixture-secret"));
+        assert_eq!(
+            Batch::load(&snapshot.to_string()).unwrap().cookies,
+            b.cookies
+        );
+        snapshot["schema_version"] = 1.into();
+        assert!(Batch::load(&snapshot.to_string()).is_err());
+    }
+    let mut b = Batch::new(Some("https://app.example.org/"), "root", None, true).unwrap();
+    b.add_field("sid=fixture-secret; Domain=bad..example", Some("/"))
+        .unwrap();
+    let legacy = serde_json::to_value(&b).unwrap();
+    assert_eq!(legacy["schema_version"], 1);
+    assert_eq!(
+        legacy["cookies"][0]["metadata"]["attributes"][0],
+        serde_json::json!({"Domain":null})
+    );
+    assert!(
+        Batch::load(&legacy.to_string()).unwrap().cookies[0]
+            .key
+            .is_none()
+    );
+}
+
+#[test]
+fn secure_transport_and_local_browser_behavior_are_distinct() {
+    for host in ["localhost", "127.0.0.1", "[::1]", "app.example.test"] {
+        for scheme in ["http", "https"] {
+            for secure in [false, true] {
+                let json: Value = serde_json::from_str(
+                    &inspect(
+                        if secure {
+                            "sid=fixture-secret; Secure"
+                        } else {
+                            "sid=fixture-secret"
+                        },
+                        Some(&format!("{scheme}://{host}/")),
+                        None,
+                    )
+                    .unwrap(),
+                )
+                .unwrap();
+                let rows = json["findings"].as_array().unwrap();
+                assert_eq!(
+                    rows.iter().any(|r| r["rule"] == "issued-over-insecure"),
+                    scheme == "http"
+                );
+                let prediction = rows.iter().find(|r| r["rule"] == "secure-over-http");
+                assert_eq!(prediction.is_some(), secure && scheme == "http");
+                if let Some(f) = prediction {
+                    assert_eq!(f["claim"], "predicted");
+                    assert_eq!(
+                        f["verdict"],
+                        if host == "app.example.test" {
+                            "violation"
+                        } else {
+                            "unknown"
+                        }
+                    );
+                }
+                assert!(!json.to_string().contains("fixture-secret"));
+            }
         }
     }
 }

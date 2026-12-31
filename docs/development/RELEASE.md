@@ -20,6 +20,7 @@ node scripts/browser-check.cjs
 node scripts/scope-browser.cjs
 scripts/node_modules/.bin/playwright-core install firefox webkit
 node scripts/browser-matrix.cjs
+node scripts/local-browser.cjs
 cargo run --locked -p cookie-inspector-observe --example lifecycle
 ```
 
@@ -49,9 +50,28 @@ cargo +nightly fuzz run set_cookie target/fuzz-corpus -- -runs=30000 -max_len=81
 
 ## 配布候補の通し検証
 
-- Rust stable、Node、TypeScript 5.9.3、wasm-bindgen を用意する。`scripts/test-wasm.sh` の後に `scripts/test-consumers.sh` を実行する。Git 固定例とソースアーカイブの core、ローカル CLI、非公開 npm tarball を一時ディレクトリで確認する。Web 用モジュールは Node 上で初期化する。ネットワークは依存取得に使う。候補は終了時に破棄する。
+- Rust stable、Node、TypeScript 5.9.3、wasm-bindgen を用意する。`scripts/test-wasm.sh` の後に `scripts/test-consumers.sh` を実行する。Git 固定例とソースアーカイブの core、ローカル CLI、非公開 npm tarball を一時ディレクトリで確認する。上記の npm ci と Chromium 導入も必要。Web 用モジュールは Node と Chromium 両方で初期化する。ネットワークは依存取得に使う。候補は終了時に破棄する。
 - IDE は `buildPlugin` 後にルートから `python3 scripts/check-plugin.py` を実行する。ZIP の分類、展開、置き換え、同梱ヘルパーの起動と撤去を検査する。これとは別に、空の config / system / plugins / log を指定した IDEA の inspect で旧 ZIP、新 ZIP、撤去後を比較する。Plugin Verifier CLI 1.411 の `check-plugin ZIP IDE_HOME -offline` は別途実行する。
 - Validation は全 PR と main への push を対象にする。PR 番号ごとに古い実行だけをキャンセルする。外部 PR と Dependabot も同じジョブで secrets を使わず、contents は read、checkout の認証情報は残さない。通常の PR と同じ必須検査にする。初回外部投稿などで実行が保留された場合も検査結果が揃うまで待つ。Actions は完全なコミット SHA と版コメントを併記し、既存の github-actions 週次更新で追跡する。
 - main の Main validation ルールセットで GitHub Actions の check / wasm / intellij / sarif を必須にする。intellij は各 OS の結果を集約し、欠落・失敗時に成功させない。変更時は新旧ジョブを並行してから必須名を切り替える。
 
 [公開判断と実測](../research/09-ide-distribution.md)
+
+## 第三段階の配布判断
+
+#81 の結論は全経路で公開保留。P2 の実装残件はない。次の判断者はリポジトリ所有者。公開名と所有権、各経路の署名・来歴、第三者データの再配布条件を確認し、対象環境で公開用成果物を再検証してから個別に解除する。タグ、レジストリ、署名鍵には変更を加えない。
+
+| 候補と確認環境 | 移行・互換性 | 解除前の確認と撤回方法 |
+|---|---|---|
+| Rust、Intel Mac stable 1.101、1.100 は全ターゲットの型検査 | test-rust-api.sh で固定版と候補の外部プロジェクト、観測、診断、比較、終了判定、複数応答を確認。[enum の移行](RUST_API.md) が必要 | crate 名、公開範囲、依存順、パッケージ内のライセンスと来歴を確認。問題版を yank し Git 固定例を戻す |
+| CLI、Intel Mac でソースから導入。CI は Linux、Windows、macOS のホスト | test-cli-install.py で日英の導入例、違反と解消、新規違反、設定、複数応答を確認。読み手を先に更新し空の Domain を含む保存形式 v2 に対応 | 署名済みバイナリーと帰属、各環境の TLS と導入を確認。配布を止め旧版と v1 のバックアップへ戻す |
+| npm、Node 24.2、TypeScript 5.9.3、Chromium 161 | test-consumers.sh で一時 tarball を導入。Node と Web の初期化方法を分け、表示 schema 1 の追加項目を許容する | 公開名、provenance、同梱物、対象 Node 下限、Firefox と WebKit での配布物読み込みを確認。問題版を deprecated にし dist-tag を戻す |
+| IDE、Intel Mac IDEA 2026.1、JDK 21 でビルド | 同じホスト用 ZIP を交換しヘルパーと旧プロトコルの互換性を確認。[実測](../research/11-release-checks.md) を参照 | Marketplace ID、署名、全対象の Verifier と実機更新を確認。配布を停止し直前の対応 ZIP を再導入する |
+
+CI の OS 別結果は実行ホスト限定。未検証 CPU、他の IDE、クロスビルド、署名済みインストーラーはサポート対象に含めない。ソース、npm 候補、IDE の JAR に THIRD_PARTY.md を含める。公開用 CLI にも同梱する。
+
+### 依存更新の確認
+
+通常 PR と Dependabot で stable と 1.100.0 を確認する。cargo-deny 0.22.3 の advisories、licenses、sources を本体と fuzz で実行する。検証用 npm は high 以上の audit とロック内のライセンスを確認する。Gradle と外部バイナリーは別途手動確認する。現時点で例外なし。例外が必要な場合は対象と版、根拠、担当、期限、解消条件を追跡 Issue と設定に明記し、期限前に削除または再審査する。
+
+PSL 更新時は生成元の前後の rules.txt を比較し、THIRD_PARTY.md の版・日付・リンクと scripts/check-psl.py の判定例を更新する。追加・削除、ワイルドカード、例外、private 区分の影響を PR に残す。

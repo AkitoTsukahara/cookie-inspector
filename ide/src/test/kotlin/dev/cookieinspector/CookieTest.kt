@@ -4,7 +4,29 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.util.concurrent.CancellationException
 
 class CookieTest : BasePlatformTestCase() {
+    private fun analyze(file: com.intellij.psi.PsiFile) = capture(file)?.evaluate()?.hits.orEmpty()
+
+    fun testRevisionRejectsObsoleteResults() {
+        val policy = myFixture.addFileToProject(POLICY, "version=1")
+        val source = myFixture.addFileToProject("edit.txt","Set-Cookie: sid=fixture-secret")
+        val old = requireNotNull(capture(source))
+        fun edit(action: () -> Unit) {
+            com.intellij.openapi.command.WriteCommandAction.runWriteCommandAction(project) { action() }
+            com.intellij.psi.PsiDocumentManager.getInstance(project).commitAllDocuments()
+        }
+        edit { policy.viewProvider.document!!.setText("version=2") }
+        assertFalse(old.revision.current())
+        assertTrue(old.evaluate().hits.isEmpty())
+        val next = requireNotNull(capture(source))
+        edit { source.viewProvider.document!!.setText("Set-Cookie: sid=demo") }
+        assertFalse(next.revision.current())
+        val last = requireNotNull(capture(source))
+        edit { source.delete() }
+        assertFalse(last.revision.current())
+    }
+
     fun testLiteralAndUnknown() {
+        assertTrue(com.intellij.lang.ExternalLanguageAnnotators.INSTANCE.allForLanguageOrAny(com.intellij.openapi.fileTypes.PlainTextLanguage.INSTANCE).any { it is CookieAnnotator })
         myFixture.enableInspections(CookieInspection())
         myFixture.configureByText("response.txt", "Set-Cookie: sid=synthetic-secret; SameSite=None")
         val highlights = myFixture.doHighlighting()
@@ -57,7 +79,7 @@ class CookieTest : BasePlatformTestCase() {
         assertTrue(runCatching { Bridge.exchange("{}".toByteArray(), 0) }.isFailure)
         var calls = 0
         val failure = runCatching {
-            Bridge.exchange("{}".toByteArray()) { if (++calls >= 2) throw CancellationException() }
+            Bridge.exchange("{}".toByteArray()) { if (++calls >= 3) throw CancellationException() }
         }.exceptionOrNull()
         assertTrue(failure is CancellationException)
     }
