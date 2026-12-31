@@ -43,3 +43,18 @@ A response allows 256 fields, 16 KiB each and 1 MiB total. A count or total
 overflow returns one error for the batch. A field overflow fails that row.
 CDP events allow 256 entries and 64 reasons per entry. Discard raw data even
 when conversion fails.
+
+## Inspect a response before recording it
+
+Use [the Rust consumer example](../../examples/response.rs) with a checkout of
+this revision. Replace `observe_response` with `observe_response_detailed`
+when you need size and expiry checks. Each successful field exposes the
+original metadata through `observation()` and the value-free parse through
+`parsed()`. Call `assess` with a policy and suffix lookup, then pass its
+purpose and checks to `Inventory::record`. For cross-field checks collect
+the parses in wire order and call `indexed_response_scopes` once per response.
+
+Supply the port as well as scheme and host for origin-specific policies.
+A missing key prevents correlation. Browser-only evidence and observations
+without their original parse cannot establish issued checks. Inspect
+`Assessment::unknown` even when no findings are returned.

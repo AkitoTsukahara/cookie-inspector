@@ -1,6 +1,6 @@
 use crate::{
     Attribute, CoreError, Finding, FindingSource, Label, Origin, ParsedCookie, Policy, PolicyMode,
-    PolicyRule, Purpose, ReasonCode, Severity, Verdict, rules::finding,
+    PolicyRule, Purpose, ReasonCode, Verdict, rules::finding,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -148,9 +148,7 @@ impl Policy {
             let mut f = finding(
                 cookie,
                 id,
-                Severity::Medium,
                 verdict,
-                "Declared cookie policy",
                 "Review the declaration and intended authentication flow.",
             );
             f.source = FindingSource::Policy {
@@ -184,10 +182,7 @@ impl Policy {
             return Ok(result);
         };
         let mut check = |kind: Check, ok: Result<bool, ReasonCode>| {
-            if matches!(
-                kind,
-                Check::Secure | Check::HttpOnly | Check::SameSite | Check::Lifetime
-            ) {
+            if crate::rule(kind.id()).unwrap().issue_only {
                 match cookie.metadata.is_deletion {
                     Some(true) => return,
                     None => {

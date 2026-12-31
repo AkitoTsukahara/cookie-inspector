@@ -40,6 +40,8 @@ cargo run --locked -p cookie-inspector-cli -- inspect fixtures/response.txt --ur
 | Node.js から解析する | [Wasm / JavaScript ガイド](crates/wasm/README.md) |
 | Rust サーバーの最終応答を観測する | [観測アダプター](crates/observe/README.md) |
 
+[診断の読み方と設定例](docs/DIAGNOSTICS.md) · [ルール一覧](docs/RULES.md)
+
 ## Rust から使う
 
 crates.io には未公開です。Rust stable と Git を用意し、利用するプロジェクトの `Cargo.toml` に Git 依存として追加してください。公開前の API は変更されることがあります。
@@ -71,6 +73,8 @@ assert_eq!(cookie.key.unwrap().path.as_str(), "/account");
 ```
 
 削除指示の発行を確認できても、ブラウザに残っている Cookie が実際に削除されたかどうかは別途観測が必要です。
+
+このリポジトリの現行コードで HTTP 応答を直接扱う場合は、[観測から診断・集計までの Rust 例](examples/response.rs) を参照してください。上の Git 固定版に含まれない API を使うため、各 crate は同じリビジョンを指定します。
 
 ## 用途別のポリシーを評価する
 

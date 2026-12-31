@@ -38,26 +38,30 @@ fn evaluate(request: Request) -> Option<Value> {
         }
         let analysis = batch.evaluate(policy.as_ref()).ok()?;
         if structured {
-            let mut findings = analysis.json()["findings"].take();
-            let rows = findings.as_array_mut()?;
-            rows.retain(|f| f["suppressed"] == false);
-            for row in rows {
-                row.as_object_mut()?.retain(|k, _| {
-                    matches!(
-                        k.as_str(),
-                        "rule"
-                            | "severity"
-                            | "claim"
-                            | "verdict"
-                            | "reason"
-                            | "needs"
-                            | "basis"
-                            | "fix"
-                            | "source"
-                    )
-                });
-            }
-            results.push(findings);
+            let findings: Vec<_> = analysis
+                .rows
+                .iter()
+                .filter(|r| !r.suppressed)
+                .map(|r| {
+                    let mut row = cookie_inspector_report::finding_json(&r.finding, false);
+                    row.as_object_mut().unwrap().retain(|key, _| {
+                        matches!(
+                            key.as_str(),
+                            "rule"
+                                | "severity"
+                                | "claim"
+                                | "verdict"
+                                | "reason"
+                                | "needs"
+                                | "basis"
+                                | "fix"
+                                | "source"
+                        )
+                    });
+                    row
+                })
+                .collect();
+            results.push(json!(findings));
             continue;
         }
         let messages: Vec<_> = analysis
@@ -67,10 +71,10 @@ fn evaluate(request: Request) -> Option<Value> {
             .map(|row| {
                 let f = &row.finding;
                 format!(
-                    "static | {} | {:?} | {:?} | {} | {}",
+                    "static | {} | {} | {} | {} | {}",
                     f.rule_id,
-                    f.verdict,
-                    f.claim,
+                    cookie_inspector_report::verdict_text(f.verdict),
+                    cookie_inspector_report::claim_text(f.claim),
                     f.basis,
                     f.fix.unwrap_or("")
                 )

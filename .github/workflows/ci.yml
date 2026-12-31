@@ -18,11 +18,15 @@ jobs:
       - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
       - run: python3 scripts/check-versions.py
       - run: python3 scripts/check-contracts.py
+      - run: python3 scripts/check-rules.py
       - run: cargo +stable fmt --all -- --check
       - run: cargo +stable clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo +stable build --locked -p cookie-inspector-core
       - run: cargo +stable test --workspace --locked
       - run: cargo +stable run --locked -p cookie-inspector-observe --example lifecycle
+      - run: cargo +stable doc --locked --no-deps --workspace --lib
+      - run: python3 scripts/check-api.py
+      - run: scripts/test-rust-api.sh
   wasm:
     runs-on: ubuntu-latest
     steps:

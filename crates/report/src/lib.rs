@@ -3,6 +3,12 @@ use cookie_inspector_core::{
     Attributes, Change, Comparison, EvidenceLevel, Group, Inventory, Lifetime, Partition, Purpose,
     SCHEMA_VERSION, Source, Verdict,
 };
+mod projection;
+pub use projection::{
+    Outcome, Projection, claim_code, claim_text, finding_json, project_comparison, project_finding,
+    project_flow, project_policy, sarif_result, severity_code, severity_text, verdict_text,
+};
+use projection::{browser_code, site_code};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::fmt::Write;
@@ -46,7 +52,7 @@ fn attrs(a: Attributes) -> Value {
         Lifetime::Unknown => Value::Null,
         Lifetime::Seconds(n) => json!(n),
     };
-    json!({"secure":a.secure,"http_only":a.http_only,"same_site":format!("{:?}",a.same_site).to_ascii_lowercase(),
+    json!({"secure":a.secure,"http_only":a.http_only,"same_site":site_code(a.same_site),
         "lifetime_seconds":lifetime,"deletion":a.deletion})
 }
 
@@ -239,27 +245,13 @@ pub fn lifecycle_json(
     let records: Vec<_> = inspect_lifecycle(events, target, purpose, coverage)
         .into_iter()
         .map(|r| {
-            let kind = match r.kind {
-                Issued => "issued",
-                Reissued => "reissued",
-                RepeatedInStage => "repeated_in_stage",
-                Weakened(_) => "weakened",
-                DeletionIssued => "deletion_issued",
-                DeletionWithoutIssue => "deletion_without_issue",
-                PossibleDeletionScopeMismatch => "possible_deletion_scope_mismatch",
-                LoginIssueUnobserved => "login_issue_unobserved",
-                LogoutDeletionUnobserved => "logout_deletion_unobserved",
-                StorageBlocked(_) => "storage_blocked",
-                SendExcluded(_) => "send_excluded",
-                Unknown(_) => "unknown",
-            };
-            let mut item = json!({"index":r.index,"kind":kind});
+            let view = project_flow(&r, events);
+            let mut item = json!({"index":r.index,"kind":view.id,"outcome":view.outcome.code()});
             match r.kind {
                 Unknown(reason) => item["reason"] = json!(reason.details().0),
                 Weakened(fields) => item["attributes"] = json!(fields),
                 StorageBlocked(reasons) | SendExcluded(reasons) => {
-                    item["reasons"] =
-                        json!(reasons.iter().map(|v| format!("{v:?}")).collect::<Vec<_>>());
+                    item["reasons"] = json!(reasons.iter().map(browser_code).collect::<Vec<_>>());
                 }
                 _ => {}
             }
@@ -285,7 +277,7 @@ pub fn lifecycle_json(
                 },
                 _ => return None,
             };
-            let codes: Vec<_> = reasons.iter().map(|v| format!("{v:?}")).collect();
+            let codes: Vec<_> = reasons.iter().map(browser_code).collect();
             Some(
                 json!({"index":index,"evidence":evidence,"reason":"key_incomplete",
                 "outcome":outcome,"reasons":codes}),

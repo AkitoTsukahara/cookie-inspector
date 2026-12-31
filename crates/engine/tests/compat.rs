@@ -30,6 +30,13 @@ fn protocols_and_locations() {
     assert!(bridge(json!({"protocol":2})).is_none());
     let current = bridge(json!({"protocol":2,"fields":["sid=fixture-secret"]})).unwrap();
     assert_eq!(current["protocol"], 2);
+    assert_eq!(current["rows"][0][0]["rule"], "secure-missing");
+    assert_eq!(current["rows"][0][0]["reason"], "scheme_unknown");
+    assert_eq!(current["rows"][0][0]["severity"], "medium");
+    assert_eq!(
+        legacy["rows"][0][0],
+        "static | secure-missing | Unknown(SchemeUnknown) | Static | ASVS 3.3.1 | Supply the request scheme."
+    );
     for field in ["rule", "severity", "verdict", "claim", "basis"] {
         assert!(current["rows"][0][0][field].is_string())
     }

@@ -1,18 +1,25 @@
 use super::Analysis;
 use cookie_inspector_core::*;
-use cookie_inspector_report::inventory_json;
+use cookie_inspector_report::{
+    Outcome, claim_text, finding_json, inventory_json, project_finding, sarif_result,
+    severity_text, verdict_text,
+};
 use serde_json::{Value, json};
 use std::fmt::Write;
 
-fn claim(c: Claim) -> &'static str {
-    match c {
-        Claim::Static => "static",
-        Claim::Observed => "observed",
-        Claim::Predicted => "predicted",
-    }
-}
-
 impl Analysis {
+    /// Count affected field/subject pairs once, preserving every row and origin.
+    pub fn violation_count(&self) -> usize {
+        self.rows
+            .iter()
+            .filter(|r| !r.suppressed && r.finding.verdict == Verdict::Violation)
+            .map(|r| {
+                let id = r.finding.rule_id;
+                (r.field_index, rule(id).map_or(id, |d| d.subject))
+            })
+            .collect::<std::collections::BTreeSet<_>>()
+            .len()
+    }
     pub fn failed(&self, threshold: Option<Severity>, unknown: bool) -> bool {
         (unknown && self.rejected > 0)
             || self.rows.iter().any(|r| {
@@ -38,19 +45,13 @@ impl Analysis {
             .iter()
             .map(|r| {
                 let f = &r.finding;
-                let (verdict, reason) = match f.verdict {
-                    Verdict::Ok => ("ok", None),
-                    Verdict::Violation => ("violation", None),
-                    Verdict::NotApplicable => ("not_applicable", None),
-                    Verdict::Unknown(reason) => ("unknown", Some(reason.details())),
-                };
-                json!({"field_index":r.field_index,"line":self.lines.get(r.field_index-1),"exception_status":r.exception_status,
-                "rule":f.rule_id,"name":f.name.as_ref().map(Label::as_str),
-                "source":if f.source==FindingSource::General{"general"}else{"policy"},
-                "severity":match f.severity { Severity::Info=>"info", Severity::Low=>"low", Severity::Medium=>"medium", Severity::High=>"high", Severity::Critical=>"critical" },"verdict":verdict,
-                "claim":claim(f.claim),
-                "reason":reason.map(|r|r.0),"needs":reason.map(|r|r.1),"basis":f.basis,"fix":f.fix,
-                "suppressed":r.suppressed,"inactive_exception":r.inactive_exception})
+                let mut row = finding_json(f, r.suppressed);
+                row["field_index"] = json!(r.field_index);
+                row["line"] = json!(self.lines.get(r.field_index - 1));
+                row["exception_status"] = json!(r.exception_status);
+                row["name"] = json!(f.name.as_ref().map(Label::as_str));
+                row["inactive_exception"] = json!(r.inactive_exception);
+                row
             })
             .collect();
         let mut cookies = vec![None; self.cookies.len() + self.rejected];
@@ -59,7 +60,7 @@ impl Analysis {
         }
         json!({"schema_version":SCHEMA_VERSION,"complete":self.rejected==0,"rejected_count":self.rejected,
             "reference_time":self.now,"time_source":self.time_source,"evidence":if self.issued{"issued"}else{"static"},
-            "cookies":cookies,"findings":findings,"unknown_count":self.unknown_count(),"inventory":inventory_json(&self.inventory)})
+            "violation_count":self.violation_count(),"suppressions":self.suppressions,"cookies":cookies,"findings":findings,"unknown_count":self.unknown_count(),"inventory":inventory_json(&self.inventory)})
     }
     pub fn text(&self) -> String {
         let mut output = format!(
@@ -75,6 +76,17 @@ impl Analysis {
             self.rejected
         )
         .unwrap();
+        for (i, status) in self.suppressions.iter().enumerate() {
+            writeln!(
+                output,
+                "suppression {} {} {} matches={}",
+                i + 1,
+                status.rule,
+                status.status,
+                status.matches
+            )
+            .unwrap();
+        }
         for r in &self.rows {
             if let Some(line) = self.lines.get(r.field_index - 1) {
                 write!(output, "line {line} ").unwrap();
@@ -84,13 +96,19 @@ impl Analysis {
             let f = &r.finding;
             write!(
                 output,
-                "{} {} {:?} {:?} {:?} {:?}",
+                "{} {} {} {} {} {}",
                 f.name.as_ref().map_or("-", Label::as_str),
                 f.rule_id,
-                f.source,
-                f.severity,
-                f.claim,
-                f.verdict
+                match f.source {
+                    FindingSource::General => "General".to_string(),
+                    FindingSource::Policy { version } => format!("Policy {{ version: {version} }}"),
+                },
+                severity_text(f.severity),
+                claim_text(f.claim),
+                match project_finding(f, r.suppressed).outcome {
+                    Outcome::Note => "Note".to_string(),
+                    _ => verdict_text(f.verdict),
+                }
             )
             .unwrap();
             if let Verdict::Unknown(code) = f.verdict {
@@ -131,16 +149,8 @@ impl Analysis {
         let results:Vec<_>=self.rows.iter().map(|r|{
             let f=&r.finding;
             ids.insert(f.rule_id);
-            let level=match (f.verdict,f.severity){
-                (Verdict::Violation,Severity::High|Severity::Critical)=>"error",
-                (Verdict::Violation,_)=>"warning",_=>"note",
-            };
-            let mut result=json!({"ruleId":f.rule_id,"level":level,
-                "message":{"text":format!("{}: {:?}. {}",f.rule_id,f.verdict,f.fix.unwrap_or(""))},
-                "properties":{"claim":claim(f.claim),"basis":f.basis,"fieldIndex":r.field_index,"reportOnly":f.source!=FindingSource::General,"suppressed":r.suppressed}});
-            if r.suppressed {
-                result["suppressions"]=json!([{"kind":"external","status":"accepted"}]);
-            }
+            let mut result=sarif_result(f,r.suppressed);
+            result["properties"]["fieldIndex"]=json!(r.field_index);
             if let Some((uri,lines))=source
                 && let Some(&line)=lines.get(r.field_index.saturating_sub(1))
                 && line>0 {
@@ -148,8 +158,11 @@ impl Analysis {
             }
             result
         }).collect();
-        let rules: Vec<_> = ids.into_iter().map(|id| json!({"id":id})).collect();
+        let rules: Vec<_> = ids
+            .into_iter()
+            .map(|id| json!({"id":id,"shortDescription":{"text":rule(id).map_or(id,|d|d.basis)}}))
+            .collect();
         json!({"$schema":"https://json.schemastore.org/sarif-2.1.0.json","version":"2.1.0","runs":[{"tool":{"driver":{"name":"cookie-inspector","version":env!("CARGO_PKG_VERSION"),"rules":rules}},"results":results,
-            "properties":{"complete":self.rejected==0,"rejectedCount":self.rejected,"timeSource":self.time_source,"unknownCount":self.unknown_count(),"evidence":if self.issued{"issued"}else{"static"}}}]})
+            "properties":{"suppressionStatus":self.suppressions,"complete":self.rejected==0,"rejectedCount":self.rejected,"timeSource":self.time_source,"unknownCount":self.unknown_count(),"evidence":if self.issued{"issued"}else{"static"}}}]})
     }
 }

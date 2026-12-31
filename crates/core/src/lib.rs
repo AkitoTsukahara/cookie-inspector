@@ -3,20 +3,31 @@ mod cookie;
 mod date;
 mod parser;
 mod policy;
-pub use parser::*;
-pub use policy::*;
+pub use parser::{ParseContext, ParsedCookie, parse_set_cookie, parse_set_cookies};
+pub use policy::{Check, PolicyContext, PolicyException, PolicyResult};
 mod diagnosis;
 mod rules;
-pub use rules::*;
+pub use rules::{
+    DiagnosisContext, IssuedEvaluation, diagnose_issued, diagnose_response_scopes, diagnose_syntax,
+    evaluate_issued, indexed_response_scopes,
+};
 mod history;
 mod lifecycle;
-pub use lifecycle::*;
+pub use lifecycle::{
+    Attributes, Coverage, FlowKind, FlowRecord, Lifetime, SiteSetting, inspect_lifecycle,
+};
 mod observation;
 
-pub use cookie::*;
-pub use diagnosis::*;
-pub use history::*;
-pub use observation::*;
+pub use cookie::{Attribute, CookieKey, CookieMetadata, Partition, SameSite};
+pub use diagnosis::{
+    Claim, Finding, FindingSource, Policy, PolicyMode, PolicyRule, Purpose, ReasonCode,
+    Requirements, Severity, Verdict,
+};
+pub use history::{Change, Difference, LifecycleEvent, LifecycleStage, Snapshot};
+pub use observation::{
+    BrowserReason, Context, EvidenceKind, Observation, Origin, Scheme, SendOutcome, Source,
+    StorageOutcome,
+};
 
 /// Version of persisted metadata, independent of the crate and policy versions.
 pub const SCHEMA_VERSION: u32 = 1;
@@ -106,7 +117,7 @@ impl std::fmt::Debug for Label {
 }
 
 mod inventory;
-pub use inventory::*;
+pub use inventory::{Comparison, Delta, Entry, EvidenceLevel, Group, Inventory};
 
 #[cfg(feature = "serde")]
 impl TryFrom<String> for Label {
@@ -120,3 +131,11 @@ impl TryFrom<String> for Label {
 pub const MAX_FIELD_BYTES: usize = 16 * 1024;
 pub const MAX_FIELDS: usize = 256;
 pub const MAX_INPUT_BYTES: usize = 1024 * 1024;
+
+mod catalog;
+pub use catalog::{RULES, Rule, rule};
+mod assessment;
+pub use assessment::Assessment;
+
+#[cfg(feature = "serde")]
+pub use cookie::{optional_path, read_name};

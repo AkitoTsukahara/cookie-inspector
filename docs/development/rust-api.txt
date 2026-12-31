@@ -1,0 +1,159 @@
+[core]
+pub const MAX_FIELDS: usize = 256;
+pub const MAX_FIELD_BYTES: usize = _ /* 16_384usize */;
+pub const MAX_INPUT_BYTES: usize = _ /* 1_048_576usize */;
+pub const RULES: &[Rule];
+pub const SCHEMA_VERSION: u32 = 1;
+pub enum Attribute { Secure, HttpOnly, Partitioned, SameSite(Option<SameSite>), Domain(Option<Label>), Path(Option<Label>), ExpiresUnixSeconds(Option<i64>), MaxAgeSeconds(Option<i64>), Unknown, }
+pub enum BrowserReason { InvalidPrefix, SameSite, SecureOnly, UserPreferences, Other, }
+pub enum Change { Added, Unobserved, Weakened, Strengthened, AttributeChanged, NewViolation, ContinuingViolation, ResolvedViolation, Unknown(ReasonCode), }
+pub enum Check { Secure, HttpOnly, HostOnly, Partitioned, Domain, Path, SameSite, Prefix, Lifetime, }
+  pub fn id(self) -> &'static str
+pub enum Claim { Static, Observed, Predicted, }
+pub enum CoreError { InvalidMetadata, InvalidPolicy, UnsupportedSchema { version: u32, }, InvalidInput { offset: usize, }, }
+pub enum Coverage { Partial, Complete, }
+pub enum EvidenceKind { Static, Issued, Stored { browser: Source, outcome: StorageOutcome, }, Sent { browser: Source, outcome: SendOutcome, }, }
+pub enum EvidenceLevel { Static, Issued, Stored(Source), Sent(Source), }
+pub enum FindingSource { General, Policy { version: u32, }, }
+pub enum FlowKind { Issued, Reissued, RepeatedInStage, Weakened(Vec<&'static str>), DeletionIssued, DeletionWithoutIssue, PossibleDeletionScopeMismatch, LoginIssueUnobserved, LogoutDeletionUnobserved, StorageBlocked(Vec<BrowserReason>), SendExcluded(Vec<BrowserReason>), Unknown(ReasonCode), }
+pub enum LifecycleStage { Login, Refresh, Logout, }
+pub enum Lifetime { Session, Seconds(i64), Unknown, }
+pub enum Partition { Unpartitioned, Key(Label), }
+pub enum PolicyMode { Discovery, ReportOnly, }
+pub enum Purpose { Session, AuthRefresh, CsrfToken, Preference, Analytics, ThirdPartyEmbed, Other, }
+pub enum ReasonCode { Show 19 variants PurposeUndeclared, SchemeUnknown, OriginUnknown, TopLevelSiteUnknown, PslUnavailable, BrowserNotObserved, BrowserBehaviorUnverified, OutsideBaselineSpec, ServerParsingUnknown, ObservationScopeChanged, KeyIncomplete, SequenceUnknown, IncompleteFlow, CheckIncomplete, PolicyChanged, TimeUnknown, AttributesUnknown, InvalidExpiry, InvalidField, }
+  pub fn details(self) -> (&'static str, &'static str)
+pub enum SameSite { Strict, Lax, None, }
+pub enum Scheme { Http, Https, }
+pub enum SendOutcome { Included, Excluded(Vec<BrowserReason>), }
+pub enum Severity { Info, Low, Medium, High, Critical, }
+pub enum SiteSetting { Absent, Invalid, None, Lax, Strict, }
+pub enum StorageOutcome { Accepted, Blocked(Vec<BrowserReason>), }
+pub enum Verdict { Ok, Violation, Unknown(ReasonCode), NotApplicable, }
+pub fn diagnose_issued( cookie: &ParsedCookie, ctx: &DiagnosisContext<'_>, ) -> Vec<Finding>
+pub fn diagnose_response_scopes(cookies: &[ParsedCookie]) -> Vec<Finding>
+pub fn diagnose_syntax(input: &str) -> Option<Finding>
+pub fn evaluate_issued( cookie: &ParsedCookie, ctx: &DiagnosisContext<'_>, is_public_suffix: impl Fn(&str) -> Option<bool>, ) -> IssuedEvaluation
+pub fn indexed_response_scopes( cookies: &[ParsedCookie], ) -> Vec<(usize, Finding)>
+pub fn inspect_lifecycle( events: &[LifecycleEvent], target: &CookieKey, purpose: Option<Purpose>, coverage: Coverage, ) -> Vec<FlowRecord>
+pub fn optional_path<'de, D: Deserializer<'de>>( d: D, ) -> Result<Option<Label>, D::Error>
+pub fn parse_set_cookie( input: &str, ctx: &ParseContext<'_>, ) -> Result<ParsedCookie, CoreError>
+pub fn parse_set_cookies<'a>( fields: impl IntoIterator<Item = &'a str>, ctx: &ParseContext<'_>, ) -> Vec<Result<ParsedCookie, CoreError>>
+pub fn read_name<'de, D: Deserializer<'de>>(d: D) -> Result<Label, D::Error>
+pub fn rule(id: &str) -> Option<&'static Rule>
+#[non_exhaustive]pub struct Assessment { pub general: IssuedEvaluation, pub policy: Option<PolicyResult>, pub unknown: Vec<ReasonCode>, }
+  pub fn checks(&self) -> Vec<(&'static str, Verdict)>
+  pub fn findings(&self) -> impl Iterator<Item = &Finding>
+  pub fn purpose(&self) -> Option<Purpose>
+pub struct Attributes { pub secure: bool, pub http_only: bool, pub same_site: SiteSetting, pub lifetime: Lifetime, pub deletion: Option<bool>, }
+  pub fn from_observation(o: &Observation) -> Option<Self>
+  pub fn weakened_by(&self, next: &Self) -> Vec<&'static str>
+pub struct Comparison { pub scopes: [Label; 2], pub policy_versions: [Option<u32>; 2], pub blockers: Vec<ReasonCode>, pub changes: BTreeMap<Group, Vec<Delta>>, }
+pub struct Context { pub scheme: Option<Scheme>, pub host: Option<Label>, pub port: Option<u16>, pub top_level_site: Option<Label>, pub method: Option<Label>, pub top_level_navigation: Option<bool>, pub location: Option<Label>, }
+pub struct CookieKey { pub name: Label, pub domain: Label, pub host_only: bool, pub path: Label, pub partition: Partition, }
+pub struct CookieMetadata { pub name: Option<Label>, pub value_length_octets: Option<usize>, pub nameless_prefix_spoof: Option<bool>, pub attributes: Option<Vec<Attribute>>, pub is_deletion: Option<bool>, }
+pub struct Delta { pub change: Change, pub subject: Option<&'static str>, }
+pub struct DiagnosisContext<'a> { pub host: Option<&'a str>, pub scheme: Option<Scheme>, pub purpose: Option<Purpose>, pub now_unix_seconds: Option<i64>, }
+pub struct Difference { pub key: CookieKey, pub change: Change, }
+pub struct Entry { pub count: usize, pub variants: BTreeSet<Option<Attributes>>, pub checks: BTreeMap<&'static str, BTreeMap<Verdict, usize>>, }
+pub struct Finding { pub rule_id: &'static str, pub source: FindingSource, pub verdict: Verdict, pub severity: Severity, pub claim: Claim, pub evidence: EvidenceKind, pub name: Option<Label>, pub key: Option<CookieKey>, pub basis: &'static str, pub browser_dependence: Option<&'static str>, pub fix: Option<&'static str>, }
+pub struct FlowRecord { pub index: Option<usize>, pub kind: FlowKind, }
+pub struct Group { pub key: CookieKey, pub purpose: Option<Purpose>, pub location: Option<Label>, pub source: Source, pub evidence: EvidenceLevel, }
+pub struct Inventory { pub scope: Label, pub policy_version: Option<u32>, pub entries: BTreeMap<Group, Entry>, pub unresolved: BTreeMap<Option<Label>, usize>, }
+  pub fn compare(&self, next: &Self) -> Comparison
+  pub fn new(scope: Label, policy_version: Option<u32>) -> Self
+  pub fn record( &mut self, o: &Observation, purpose: Option<Purpose>, checks: &[(&'static str, Verdict)], )
+pub struct IssuedEvaluation { pub findings: Vec<Finding>, pub checks: Vec<(&'static str, Verdict)>, }
+pub struct Label(/* private fields */);
+  pub fn as_str(&self) -> &str
+  pub fn cookie_name(text: &str) -> Result<Self, CoreError>
+  pub fn cookie_path(text: &str) -> Result<Self, CoreError>
+  pub fn new(text: &str) -> Result<Self, CoreError>
+pub struct LifecycleEvent { pub stage: LifecycleStage, pub observation: Observation, }
+pub struct Observation { pub source: Source, pub context: Context, pub evidence: EvidenceKind, pub sequence: Option<u64>, pub observed_at_unix_seconds: Option<i64>, pub cookie: CookieMetadata, pub key: Option<CookieKey>, }
+  pub fn assess( &self, parsed: Option<&ParsedCookie>, policy: Option<&Policy>, suffix: impl Fn(&str) -> Option<bool>, ) -> Result<Assessment, CoreError>
+pub struct Origin { pub scheme: Scheme, pub host: Label, pub port: u16, }
+pub struct ParseContext<'a> { pub host: Option<&'a str>, pub request_path: Option<&'a str>, pub partition_key: Option<&'a Label>, pub now_unix_seconds: Option<i64>, }
+pub struct ParsedCookie { pub metadata: CookieMetadata, pub key: Option<CookieKey>, pub oversized_pair: bool, pub oversized_attributes: usize, pub max_age_seconds: Option<i64>, pub expires_unix_seconds: Option<i64>, }
+  pub fn consistent_with_response( &self, host: Option<&str>, now: Option<i64>, ) -> bool
+pub struct Policy { pub version: u32, pub mode: PolicyMode, pub rules: Vec<PolicyRule>, }
+  pub fn evaluate_issued( &self, cookie: &ParsedCookie, ctx: &PolicyContext<'_>, ) -> Result<PolicyResult, CoreError>
+pub struct PolicyContext<'a> { pub origin: Option<&'a Origin>, pub location: Option<&'a Label>, pub now_unix_seconds: Option<i64>, }
+pub struct PolicyException { pub check: Check, pub reason: Label, pub expires_unix_seconds: Option<i64>, }
+pub struct PolicyResult { pub version: u32, pub location: Option<Label>, pub name: Option<Label>, pub purpose: Option<Purpose>, pub findings: Vec<Finding>, pub passed: Vec<Check>, pub suppressed: Vec<PolicyException>, pub expired: Vec<PolicyException>, }
+pub struct PolicyRule { pub name_pattern: Label, pub origin: Option<Origin>, pub purpose: Purpose, pub require: Requirements, pub exceptions: Vec<PolicyException>, }
+  pub fn validate(&self) -> Result<(), CoreError>
+pub struct Requirements { pub secure: Option<bool>, pub http_only: Option<bool>, pub host_only: Option<bool>, pub partitioned: Option<bool>, pub domain: Option<Label>, pub path: Option<Label>, pub allowed_same_site: Option<Vec<SameSite>>, pub prefix: Option<Label>, pub max_lifetime_seconds: Option<u64>, }
+#[non_exhaustive]pub struct Rule { pub id: &'static str, pub severity: Severity, pub basis: &'static str, pub issue_only: bool, pub subject: &'static str, }
+pub struct Snapshot { pub schema_version: u32, pub scope: Label, pub policy_version: Option<u32>, pub observations: Vec<Observation>, }
+  pub fn comparison_blocker( &self, next: &Self, ) -> Result<Option<ReasonCode>, CoreError>
+pub struct Source { pub name: Label, pub version: Label, }
+[observe]
+pub fn cdp_partition( site: &str, cross_site_ancestor: bool, ) -> Result<Partition, CoreError>
+pub fn observe_cdp( event: &Value, browser: &Source, context: &Context, ) -> Result<Vec<Observation>, CoreError>
+pub fn observe_cdp_json( input: &[u8], browser: &Source, context: &Context, ) -> Result<Vec<Observation>, CoreError>
+pub fn observe_cdp_scoped( event: &Value, browser: &Source, context: &Context, request_id: &str, keys: &[Option<CookieKey>], sequence: u64, ) -> Result<Vec<Observation>, CoreError>
+pub fn observe_response<B>( response: &Response<B>, context: &Context, request_path: Option<&str>, now: Option<i64>, ) -> Vec<Result<Observation, CoreError>>
+pub fn observe_response_detailed<B>( response: &Response<B>, context: &Context, request_path: Option<&str>, now: Option<i64>, ) -> Vec<Result<ResponseField, CoreError>>
+pub struct ResponseField { /* private fields */ }
+  pub fn assess( &self, policy: Option<&Policy>, suffix: impl Fn(&str) -> Option<bool>, ) -> Result<Assessment, CoreError>
+  pub fn observation(&self) -> &Observation
+  pub fn parsed(&self) -> &ParsedCookie
+[report]
+#[non_exhaustive]pub enum Outcome { Note, Check(Verdict), }
+  pub fn code(self) -> &'static str
+pub fn claim_code(c: Claim) -> &'static str
+pub fn claim_text(c: Claim) -> &'static str
+pub fn comparison_json(diff: &Comparison) -> Value
+pub fn comparison_text(diff: &Comparison) -> String
+pub fn finding_json(f: &Finding, suppressed: bool) -> Value
+pub fn inventory_json(inv: &Inventory) -> Value
+pub fn inventory_text(inv: &Inventory) -> String
+pub fn lifecycle_json( events: &[LifecycleEvent], target: &CookieKey, purpose: Option<Purpose>, coverage: Coverage, ) -> Value
+pub fn policy_draft(inv: &Inventory) -> String
+pub fn project_comparison(diff: &Comparison) -> Vec<Projection<'_>>
+pub fn project_finding(f: &Finding, suppressed: bool) -> Projection<'_>
+pub fn project_flow<'a>( record: &FlowRecord, events: &'a [LifecycleEvent], ) -> Projection<'a>
+pub fn project_policy(r: &PolicyResult) -> Vec<Projection<'_>>
+pub fn sarif_result(f: &Finding, suppressed: bool) -> Value
+pub fn severity_code(s: Severity) -> &'static str
+pub fn severity_text(s: Severity) -> &'static str
+pub fn verdict_text(v: Verdict) -> String
+#[non_exhaustive]pub struct Projection<'a> { pub id: &'static str, pub source: &'static str, pub outcome: Outcome, pub basis: &'static str, pub evidence: Option<&'a EvidenceKind>, pub severity: Option<Severity>, pub suppressed: bool, }
+[engine]
+pub enum Error { Input, Policy, Snapshot, Usage, Fetch, }
+  pub fn message(self) -> &'static str
+pub fn compare( old: &Batch, new: &Batch, settings: Option<&Settings>, ) -> Result<Comparison>
+pub fn compare_json(before: &str, after: &str) -> Result<String>
+pub fn inspect( input: &str, url: Option<&str>, policy: Option<&str>, ) -> Result<String>
+pub fn inspect_with_options( input: &str, url: Option<&str>, policy: Option<&str>, now: Option<i64>, evidence: Option<&str>, ) -> Result<String>
+pub fn issued(evidence: Option<&str>, has_url: bool) -> Result<bool>
+pub fn parse_url(s: &str) -> Result<(Origin, String)>
+pub fn validate(input: &str) -> Result<Settings>
+pub fn validate_located(input: &str) -> Result<Settings, (usize, &'static str)>
+pub struct Analysis { pub suppressions: Vec<SuppressionStatus>, pub cookies: Vec<ParsedCookie>, pub rows: Vec<Row>, pub inventory: Inventory, pub issued: bool, /* private fields */ }
+  pub fn failed(&self, threshold: Option<Severity>, unknown: bool) -> bool
+  pub fn json(&self) -> Value
+  pub fn sarif(&self) -> Value
+  pub fn sarif_for_file(&self, path: &str, lines: &[usize]) -> Value
+  pub fn text(&self) -> String
+  pub fn violation_count(&self) -> usize
+pub struct Batch { pub origin: Option<Origin>, pub scope: Label, pub now: Option<i64>, pub policy_version: Option<u32>, pub issued: bool, pub cookies: Vec<ParsedCookie>, /* private fields */ }
+  pub fn add_bytes(&mut self, bytes: &[u8], path: Option<&str>) -> Result<()>
+  pub fn add_field(&mut self, line: &str, path: Option<&str>) -> Result<()>
+  pub fn add_input( &mut self, input: &str, path: Option<&str>, ) -> Result<Vec<usize>>
+  pub fn add_input_bytes( &mut self, input: &[u8], path: Option<&str>, ) -> Result<Vec<usize>>
+  pub fn evaluate(&self, settings: Option<&Settings>) -> Result<Analysis>
+  pub fn from_url( url: Option<&ResponseUrl>, scope: &str, now: Option<i64>, issued: bool, ) -> Result<Self>
+  pub fn is_complete(&self) -> bool
+  pub fn load(s: &str) -> Result<Self>
+  pub fn new( url: Option<&str>, scope: &str, now: Option<i64>, issued: bool, ) -> Result<Self>
+  pub fn received_at(&mut self, seconds: i64) -> Result<()>
+pub struct ResponseUrl { /* private fields */ }
+  pub fn as_str(&self) -> &str
+  pub fn parse(input: &str) -> Result<Self>
+  pub fn path(&self) -> &str
+pub struct Row { pub field_index: usize, pub exception_status: Option<&'static str>, pub finding: Finding, pub suppressed: bool, pub inactive_exception: bool, }
+pub struct Settings { pub policy: Policy, /* private fields */ }
+#[non_exhaustive]pub struct SuppressionStatus { pub rule: &'static str, pub status: &'static str, pub matches: usize, }
+pub type Result<T> = Result<T, Error>;
