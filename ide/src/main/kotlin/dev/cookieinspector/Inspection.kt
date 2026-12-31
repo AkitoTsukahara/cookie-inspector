@@ -1,6 +1,11 @@
 package dev.cookieinspector
 
 import com.intellij.codeInsight.completion.*
+import com.intellij.lang.annotation.AnnotationHolder
+import com.intellij.lang.annotation.ExternalAnnotator
+import com.intellij.lang.annotation.HighlightSeverity
+import com.intellij.codeInspection.ex.ExternalAnnotatorBatchInspection
+import com.intellij.openapi.progress.ProgressManager
 import com.intellij.codeInsight.lookup.LookupElementBuilder
 import com.intellij.codeInspection.*
 import com.intellij.openapi.progress.ProcessCanceledException
@@ -63,54 +68,131 @@ private fun policyFor(file: PsiFile): Pair<PsiFile?, String> {
     return null to message("none")
 }
 
-internal fun analyze(file: PsiFile): List<Hit> {
-    if (!file.isPhysical || file.virtualFile == null) return emptyList()
-    val config = file.name == POLICY
-    // Never export an arbitrary first character from an unchecked file.
-    fun failure(code: String, range: TextRange = TextRange.EMPTY_RANGE, info: String = "") =
-        listOf(Hit(range, "UNKNOWN | " + message(code) + " " + info, setOf(code), true))
-    if (file.textLength > LIMIT) return failure("size")
-    val literals = if (config) emptyList() else extractLiterals(file)
-    if (!config && literals.isEmpty()) return emptyList()
-    val anchor = literals.firstOrNull()?.first ?: TextRange.EMPTY_RANGE
-    var source = ""
-    try {
-        val (policy, label) = policyFor(file)
-        source = label
-        if ((policy?.textLength ?: 0) > LIMIT) return failure("size", anchor, label)
-        val rows = Bridge.checkFields(literals.map { it.second }, policy?.text)
-        return literals.zip(rows).mapNotNull { (literal, messages) ->
-            if (messages.isEmpty()) null else Hit(literal.first,
-                messages.joinToString(" • ") { it.render() } + " | " + label,
-                messages.map { it.rule }.toSet(), messages.any { it.verdict == "unknown" },
-                messages.any { it.verdict == "violation" })
-        }
-    } catch (e: ProcessCanceledException) { throw e }
-    catch (e: CancellationException) { throw e }
-    catch (_: InputLimit) { return failure("limit", anchor, source) }
-    catch (e: Failure) {
-        val range = if (config && e.code == "policy") {
-            val document = file.viewProvider.document ?: return failure(e.code)
-            val start = document.getLineStartOffset((e.line-1).coerceIn(0, document.lineCount-1))
-            val line = file.text.substring(start).substringBefore('\n')
-            val key = Regex("""^\s*([A-Za-z_][A-Za-z_0-9-]*)\s*=""").find(line)?.groups?.get(1)
-            // Only known keys may be exported verbatim by IDEA.
-            if (key != null && key.value in keys.values.flatten()) TextRange(start + key.range.first, start + key.range.last + 1)
-            else TextRange(start, start)
-        } else anchor
-        return failure(e.code, range, "$source ${e.detail} #${e.line}")
-    } catch (_: Exception) { return failure("failed", anchor) }
+// Only this short-lived input contains literals. Never put it in a cache or result.
+internal class Revision(file: PsiFile) {
+    private val project = file.project
+    private val virtual = file.virtualFile
+    private val path = virtual.path
+    private val document = file.viewProvider.document
+    private val stamp = document?.modificationStamp
+    private val disk = virtual.modificationStamp
+    private val policies = policyGeneration.get()
+    fun current() = !project.isDisposed && virtual.isValid && virtual.path == path &&
+        virtual.modificationStamp == disk && document?.modificationStamp == stamp &&
+        policyGeneration.get() == policies
 }
 
-class CookieInspection : LocalInspectionTool() {
-    override fun buildVisitor(holder: ProblemsHolder, isOnTheFly: Boolean): PsiElementVisitor =
-        object : PsiElementVisitor() {
-            override fun visitFile(file: PsiFile) {
-                for (hit in analyze(file)) holder.registerProblem(file, hit.text,
-                    if (hit.violation) ProblemHighlightType.GENERIC_ERROR_OR_WARNING
-                    else ProblemHighlightType.WEAK_WARNING, hit.range)
-            }
+internal class Checked(val revision: Revision, val hits: List<Hit>)
+
+private fun failure(code: String, range: TextRange = TextRange.EMPTY_RANGE, info: String = "") =
+    listOf(Hit(range, "UNKNOWN | " + message(code) + " " + info, setOf(code), true))
+
+private fun policyRange(text: String, number: Int): TextRange {
+    var start = 0
+    repeat((number-1).coerceAtLeast(0)) {
+        val newline = text.indexOf('\n', start)
+        if (newline < 0) return TextRange.EMPTY_RANGE
+        start = newline + 1
+    }
+    val line = text.substring(start).substringBefore('\n')
+    val key = Regex("""^[ \t]*([A-Za-z_][A-Za-z_0-9-]*)\s*=""").find(line)?.groups?.get(1)
+    return if (key != null && key.value in keys.values.flatten())
+        TextRange(start + key.range.first, start + key.range.last + 1)
+    else TextRange(start, start)
+}
+
+private class Obsolete : RuntimeException()
+
+internal class Work(
+    val revision: Revision,
+    private val literals: List<Pair<TextRange,String>>,
+    private val config: Boolean,
+    private val policy: String?,
+    private val label: String,
+    private val error: String? = null
+) {
+    fun evaluate(): Checked {
+        // IntelliJ's test fixture invokes external passes inline on the test EDT.
+        val app = com.intellij.openapi.application.ApplicationManager.getApplication()
+        check(app.isUnitTestMode || !app.isReadAccessAllowed)
+        val anchor = literals.firstOrNull()?.first ?: TextRange.EMPTY_RANGE
+        fun check() {
+            ProgressManager.checkCanceled()
+            if (!revision.current()) throw Obsolete()
         }
+        val hits = try {
+            check()
+            if (error != null) return Checked(revision, failure(error, anchor, label))
+            val rows = Bridge.checkFields(literals.map { it.second }, policy, ::check)
+            check()
+            literals.zip(rows).mapNotNull { (literal, messages) ->
+                if (messages.isEmpty()) null else Hit(literal.first,
+                    messages.joinToString(" • ") { it.render() } + " | " + label,
+                    messages.map { it.rule }.toSet(), messages.any { it.verdict == "unknown" },
+                    messages.any { it.verdict == "violation" })
+            }
+        } catch (_: Obsolete) { emptyList() }
+        catch (e: ProcessCanceledException) { throw e }
+        catch (e: CancellationException) { throw e }
+        catch (_: InputLimit) { failure("limit", anchor, label) }
+        catch (e: Failure) {
+            val range = if (config && e.code == "policy") policyRange(policy.orEmpty(), e.line) else anchor
+            failure(e.code, range, "$label ${e.detail} #${e.line}")
+        } catch (_: Exception) { failure("failed", anchor) }
+        return Checked(revision, hits)
+    }
+}
+
+internal fun capture(file: PsiFile): Work? {
+    if (!file.isPhysical || file.virtualFile == null || !file.isValid) return null
+    val revision = Revision(file)
+    val config = file.name == POLICY
+    if (file.textLength > LIMIT) return Work(revision, emptyList(), config, null, "", "size")
+    val literals = if (config) emptyList() else extractLiterals(file)
+    if (!config && literals.isEmpty()) return null
+    return try {
+        val (policy, label) = policyFor(file)
+        if ((policy?.textLength ?: 0) > LIMIT) Work(revision, literals, config, null, label, "size")
+        else Work(revision, literals, config, policy?.text, label)
+    } catch (e: Failure) { Work(revision, literals, config, null, "", e.code) }
+}
+
+class CookieInspection : LocalInspectionTool(), ExternalAnnotatorBatchInspection {
+    override fun getShortName() = "CookieInspector"
+
+    // The default annotation converter discards zero-width policy errors.
+    // Preserve those positions without exporting any untrusted key into inspection XML.
+    override fun checkFile(file: PsiFile, context: GlobalInspectionContext,
+                           manager: InspectionManager): Array<ProblemDescriptor> {
+        val work = com.intellij.openapi.application.ReadAction.nonBlocking<Work?> {
+            capture(file)
+        }.executeSynchronously() ?: return emptyArray()
+        val result = work.evaluate()
+        return com.intellij.openapi.application.ReadAction.nonBlocking<Array<ProblemDescriptor>> {
+            if (!file.isValid || !result.revision.current()) emptyArray()
+            else result.hits.map { hit ->
+                manager.createProblemDescriptor(file, hit.range, hit.text,
+                    if (hit.violation) ProblemHighlightType.GENERIC_ERROR_OR_WARNING
+                    else ProblemHighlightType.WEAK_WARNING, false)
+            }.toTypedArray()
+        }.executeSynchronously()
+    }
+}
+
+internal class CookieAnnotator : ExternalAnnotator<Work, Checked>() {
+    override fun getPairedBatchInspectionShortName() = "CookieInspector"
+    override fun collectInformation(file: PsiFile) = capture(file)
+    override fun collectInformation(file: PsiFile, editor: com.intellij.openapi.editor.Editor, hasErrors: Boolean) = capture(file)
+    override fun doAnnotate(collectedInfo: Work): Checked {
+        return collectedInfo.evaluate()
+    }
+    override fun apply(file: PsiFile, annotationResult: Checked, holder: AnnotationHolder) {
+        if (!file.isValid || !annotationResult.revision.current()) return
+        for (hit in annotationResult.hits) {
+            val severity = if (hit.violation) HighlightSeverity.WARNING else HighlightSeverity.WEAK_WARNING
+            holder.newAnnotation(severity, hit.text).range(hit.range).create()
+        }
+    }
 }
 
 private val ruleIds by lazy {

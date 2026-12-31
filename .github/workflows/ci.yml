@@ -27,6 +27,13 @@ jobs:
       - run: cargo +stable doc --locked --no-deps --workspace --lib
       - run: python3 scripts/check-api.py
       - run: scripts/test-rust-api.sh
+      - run: python3 scripts/check-psl.py
+      - run: rustup toolchain install 1.100.0 --profile minimal
+      - run: cargo +1.100.0 check --locked --workspace --all-targets
+      - run: cargo +stable install --debug --locked cargo-deny --version 0.22.3
+      - run: cargo +stable deny --locked check advisories licenses sources
+      - run: cargo +stable deny --manifest-path fuzz/Cargo.toml --locked check advisories licenses sources
+      - run: npm --prefix scripts audit --audit-level=high
   wasm:
     runs-on: ubuntu-latest
     steps:
@@ -56,6 +63,7 @@ jobs:
         working-directory: ide
         shell: bash
       - run: python scripts/check-plugin.py
+      - run: python scripts/test-cli-install.py
   intellij:
     if: always()
     needs: ide-host

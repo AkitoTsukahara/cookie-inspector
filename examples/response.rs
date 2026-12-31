@@ -63,4 +63,30 @@ max_lifetime="10m"
     assert_eq!(group.key, other.key);
     assert_eq!(group.purpose, other.purpose);
     assert_eq!(entry, expected);
+
+    use cookie_inspector_core::{Change, Severity};
+    use cookie_inspector_engine::{compare, lifecycle};
+    assert!(result.failed(Some(Severity::High), false));
+    let mut fixed = Batch::new(Some("https://example.org/"), "home", Some(0), true).unwrap();
+    fixed
+        .add_field(
+            "sid=demo; Secure; HttpOnly; SameSite=Lax; Max-Age=300",
+            Some("/"),
+        )
+        .unwrap();
+    assert!(
+        !fixed
+            .evaluate(Some(&settings))
+            .unwrap()
+            .failed(Some(Severity::High), true)
+    );
+    let diff = compare(&batch, &fixed, Some(&settings)).unwrap();
+    assert!(
+        diff.changes
+            .values()
+            .flatten()
+            .any(|d| d.change == Change::ResolvedViolation && d.subject == Some("policy-secure"))
+    );
+    let report = lifecycle(include_str!("../fixtures/lifecycle.json")).unwrap();
+    assert!(report.contains("deletion_issued"));
 }

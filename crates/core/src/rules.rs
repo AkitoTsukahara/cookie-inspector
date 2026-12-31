@@ -111,6 +111,17 @@ pub fn evaluate_issued(
     IssuedEvaluation { findings, checks }
 }
 
+fn local_host(host: &str) -> bool {
+    let host = host.trim_end_matches('.');
+    host.eq_ignore_ascii_case("localhost")
+        || host.to_ascii_lowercase().ends_with(".localhost")
+        || host
+            .trim_start_matches('[')
+            .trim_end_matches(']')
+            .parse::<std::net::IpAddr>()
+            .is_ok_and(|ip| ip.is_loopback())
+}
+
 fn check_flags(
     cookie: &ParsedCookie,
     ctx: &DiagnosisContext,
@@ -123,6 +134,18 @@ fn check_flags(
     let secure = attrs.contains(&Attribute::Secure);
     let http_only = attrs.contains(&Attribute::HttpOnly);
     let sensitive = matches!(ctx.purpose, Some(Purpose::Session | Purpose::AuthRefresh));
+    if secure && ctx.scheme == Some(Scheme::Http) {
+        let verdict = if ctx.host.is_none_or(local_host) {
+            Unknown(ReasonCode::BrowserBehaviorUnverified)
+        } else {
+            Violation
+        };
+        out.push(predicted(report(
+            "secure-over-http",
+            verdict,
+            "Use HTTPS and verify storage and delivery in the target browser.",
+        )));
+    }
     match ctx.scheme {
         Some(Scheme::Http) => out.push(issue("issued-over-insecure", "Issue over HTTPS.")),
         Some(Scheme::Https) if !secure => {
@@ -214,13 +237,21 @@ fn check_scope(
     let secure = attrs.contains(&Attribute::Secure);
     let http_only = attrs.contains(&Attribute::HttpOnly);
     let sensitive = matches!(ctx.purpose, Some(Purpose::Session | Purpose::AuthRefresh));
-    let domain = attrs.iter().rev().find_map(|a| {
-        if let Attribute::Domain(d) = a {
-            Some(d.as_ref())
-        } else {
-            None
-        }
-    });
+    let domains: Vec<_> = attrs
+        .iter()
+        .filter(|a| matches!(a, Attribute::Domain(_) | Attribute::EmptyDomain))
+        .collect();
+    let domain = match domains.last() {
+        Some(Attribute::Domain(v)) => Some(v.as_ref()),
+        _ => None,
+    };
+    if attrs.contains(&Attribute::EmptyDomain) {
+        out.push(report(
+            "domain-empty",
+            Verdict::NotApplicable,
+            "Omit empty Domain. The last empty Domain selects host-only scope.",
+        ));
+    }
     let path = attrs.iter().rev().find_map(|a| {
         if let Attribute::Path(p) = a {
             Some(p.as_ref().map(|l| l.as_str()))
@@ -239,8 +270,6 @@ fn check_scope(
             "domain-mismatch",
             "domain-broad",
             "domain-public-suffix",
-            "domain-invalid",
-            "domain-duplicate",
             "domain-present",
         ] {
             checks.push((id, Verdict::NotApplicable));
@@ -249,23 +278,32 @@ fn check_scope(
     if attrs.contains(&Attribute::Domain(None)) {
         out.push(issue(
             "domain-invalid",
-            "Check for empty, malformed or non-ASCII Domain attributes.",
+            "Check for malformed or non-ASCII Domain attributes.",
         ));
-    } else if domain.is_some() {
-        checks.push(("domain-invalid", Verdict::Ok));
+    } else {
+        checks.push((
+            "domain-invalid",
+            if domain.is_some() {
+                Verdict::Ok
+            } else {
+                Verdict::NotApplicable
+            },
+        ));
     }
-    if attrs
-        .iter()
-        .filter(|a| matches!(a, Attribute::Domain(_)))
-        .count()
-        > 1
-    {
+    if domains.len() > 1 {
         out.push(issue(
             "domain-duplicate",
             "Issue a single Domain attribute.",
         ));
-    } else if domain.is_some() {
-        checks.push(("domain-duplicate", Verdict::Ok));
+    } else {
+        checks.push((
+            "domain-duplicate",
+            if domains.is_empty() {
+                Verdict::NotApplicable
+            } else {
+                Verdict::Ok
+            },
+        ));
     }
     if let Some(d) = domain {
         match (ctx.host, d) {
@@ -356,15 +394,18 @@ fn check_scope(
             } else {
                 ("prefix-http-violation", "Use HTTPS, Secure and HttpOnly.")
             };
+            let local_http = ctx.scheme == Some(Scheme::Http) && ctx.host.is_none_or(local_host);
             let invalid = !secure
-                || ctx.scheme == Some(Scheme::Http)
+                || (ctx.scheme == Some(Scheme::Http) && !local_http)
                 || (host && (domain.is_some() || path != Some(Some("/"))))
                 || (http && !host && !http_only);
-            if invalid || ctx.scheme.is_none() {
+            if invalid || ctx.scheme.is_none() || local_http {
                 out.push(report(
                     id,
                     if invalid {
                         Violation
+                    } else if local_http {
+                        Unknown(ReasonCode::BrowserBehaviorUnverified)
                     } else {
                         Unknown(ReasonCode::SchemeUnknown)
                     },

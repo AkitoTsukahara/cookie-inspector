@@ -40,6 +40,7 @@ internal object Bridge {
         cancel()
         while (!permits.tryAcquire(20, TimeUnit.MILLISECONDS)) cancel()
         try {
+            cancel()
             return run(input, timeoutMs, cancel)
         } finally {
             permits.release()
@@ -69,10 +70,10 @@ internal object Bridge {
         }
     }
 
-    fun checkFields(fields: List<String>, policy: String?): List<List<Diagnostic>> {
+    fun checkFields(fields: List<String>, policy: String?, cancel: () -> Unit = { ProgressManager.checkCanceled() }): List<List<Diagnostic>> {
         if (fields.size > 256 || fields.any { it.toByteArray().size > 16_384 }) throw InputLimit()
         val request = Gson().toJson(mapOf("protocol" to 2, "fields" to fields, "policy" to policy))
-        val result = JsonParser.parseString(exchange(request.toByteArray())).asJsonObject
+        val result = JsonParser.parseString(exchange(request.toByteArray(), cancel = cancel)).asJsonObject
         if (result.get("error")?.asString == "input_limit") throw InputLimit()
         check(result["protocol"].asInt == 2)
         if (result.has("error")) throw Failure("policy", result["line"].asInt, result["code"].asString)

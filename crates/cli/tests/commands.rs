@@ -432,3 +432,44 @@ fn opt_in_gates_and_exit_codes() {
     gate(&good, &bad, "--fail-on-weakening", 1);
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn locations_and_recovery_never_echo_source() {
+    for cmd in ["inspect", "diff", "validate", "lifecycle"] {
+        assert!(run(&[cmd, "--help"], "", 0).contains(cmd));
+        assert!(run(&[cmd, "--version"], "", 0).contains(env!("CARGO_PKG_VERSION")));
+    }
+    assert!(run(&["--version"], "", 0).contains(env!("CARGO_PKG_VERSION")));
+    let file = std::env::temp_dir().join(format!("fixture-secret-{}.toml", std::process::id()));
+    let path = file.to_str().unwrap();
+    let verify = |cmd: &str, expected: &str| {
+        let out = Command::new(env!("CARGO_BIN_EXE_cookie-inspector"))
+            .args([cmd, path])
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(2));
+        let error = String::from_utf8(out.stderr).unwrap();
+        assert!(!error.contains("fixture-secret") && !error.contains(path));
+        assert!(error.contains(expected), "{error}");
+    };
+    verify("validate", "read:");
+    verify("inspect", "read:");
+    for policy in [
+        "version=1\ntypo='fixture-secret'",
+        "version=1\n[[suppress]]\nrule='secure-missing'\ncookie='sid'\nreason='fixture-secret'\nexpires='2026-02-30'",
+        "version=1\n[[",
+    ] {
+        let (line, code) = cookie_inspector_engine::validate_located(policy)
+            .err()
+            .unwrap();
+        fs::write(&file, policy).unwrap();
+        verify("validate", &format!("line {line} [{code}]"));
+    }
+    fs::write(&file, "\nAuthorization: fixture-secret").unwrap();
+    verify("inspect", "line 2: input syntax");
+    fs::write(&file, format!("sid=fixture-secret\n{}", "x".repeat(16385))).unwrap();
+    verify("inspect", "line 2: limit");
+    fs::write(&file, "version=1").unwrap();
+    run(&["validate", path], "", 0);
+    fs::remove_file(&file).unwrap();
+}

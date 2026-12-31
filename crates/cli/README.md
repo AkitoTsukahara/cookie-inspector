@@ -1,9 +1,16 @@
 # Cookie Inspector CLI
 
-From a checkout with Rust stable, build with `cargo build --locked -p cookie-inspector-cli`.
+From a checkout with Rust stable (1.100 or newer), build with `cargo build --locked -p cookie-inspector-cli`.
 Run `target/debug/cookie-inspector --help` or install with
 `cargo install --locked --path crates/cli`. Native HTTPS support uses rustls
 and a native crypto backend. Building it may require a C compiler and CMake.
+
+Run `cookie-inspector inspect --help` for command options or
+`cookie-inspector --version` for the installed version. Both exit with 0.
+On exit 2, check file access first for read errors. For policy errors, use
+the reported line and diagnostic code to correct the syntax or setting,
+then run `cookie-inspector validate cookie-inspector.toml` again.
+Diagnostics omit file paths and supplied values.
 
 ## Inspect a response
 
@@ -51,8 +58,10 @@ trailing slash, but no path. Supply ASCII (Punycode) in Cookie Domain attributes
 
 The offline [Public Suffix List](https://publicsuffix.org/list/) includes
 private suffixes. A public suffix warning predicts browser behavior. The
-browser may use a different list. Empty or malformed Domain attributes leave
-the candidate key unresolved.
+browser may use a different list. The last Domain wins. An empty final Domain selects
+host-only scope. A malformed final Domain leaves the key unresolved.
+HTTP triggers a transport warning even on loopback. Whether a Secure cookie
+will be accepted over local HTTP depends on the browser.
 
 ## Compare metadata
 
@@ -102,7 +111,10 @@ exception has expired. Ambiguous policies return exit code 2 in either order.
   `rejected_count`. Inventory only covers parsed fields.
   `exception_status` is `active`, `expired`, `time_unknown`
   or `null` when no exception matches.
-- `snapshot` schema 1 is the input for `--saved` and `diff`. It stores origin,
+- `snapshot` is the input for `--saved` and `diff`. An empty Domain anywhere
+  in the input requires schema 2. Other snapshots use schema 1. Upgrade
+  readers first. Older ambiguous Domain entries remain unresolved. Regenerate
+  those baselines from trusted input when possible. A snapshot stores origin,
   scope, reference time, evidence flag, policy revision and parsed metadata.
   Inconsistent scope or expiry metadata causes an input error. The original
   request path is not stored, so a default path cannot be verified in full.

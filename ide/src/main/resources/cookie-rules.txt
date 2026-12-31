@@ -3,6 +3,7 @@ attributes-unknown
 control-character
 domain-broad
 domain-duplicate
+domain-empty
 domain-invalid
 domain-mismatch
 domain-present
@@ -38,6 +39,7 @@ samesite-none
 samesite-none-insecure
 scope-collision
 secure-missing
+secure-over-http
 size-exceeds-limit
 undeclared-cookie
 unparseable-field

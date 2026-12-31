@@ -9,7 +9,7 @@ const cases = [
   ['parent', 'Domain=example.org', 'domain-broad'],
   ['suffix', 'Domain=org', 'domain-public-suffix'],
   ['dot', 'Domain=example.org.', 'domain-invalid'],
-  ['empty', 'Domain=', 'domain-invalid'],
+  ['empty', 'Domain=', 'domain-empty'],
   ['duplicate', 'Domain=org; Domain=example.org', 'domain-duplicate'],
   ['ip', 'Domain=127.0.0.1', null],
   ['ipPart', 'Domain=0.0.1', 'domain-mismatch'],

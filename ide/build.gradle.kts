@@ -41,6 +41,7 @@ val buildBridge by tasks.registering(Exec::class) {
 }
 val platform = System.getProperty("os.name").substringBefore(" ").lowercase() + "-" + System.getProperty("os.arch")
 tasks.processResources {
+    from("../THIRD_PARTY.md") { into("META-INF") }
     dependsOn(buildBridge)
     from(helper) { into("native/$platform") }
 }

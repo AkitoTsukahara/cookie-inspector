@@ -4,7 +4,7 @@ pub const MAX_FIELD_BYTES: usize = _ /* 16_384usize */;
 pub const MAX_INPUT_BYTES: usize = _ /* 1_048_576usize */;
 pub const RULES: &[Rule];
 pub const SCHEMA_VERSION: u32 = 1;
-pub enum Attribute { Secure, HttpOnly, Partitioned, SameSite(Option<SameSite>), Domain(Option<Label>), Path(Option<Label>), ExpiresUnixSeconds(Option<i64>), MaxAgeSeconds(Option<i64>), Unknown, }
+pub enum Attribute { Secure, HttpOnly, Partitioned, SameSite(Option<SameSite>), Domain(Option<Label>), EmptyDomain, Path(Option<Label>), ExpiresUnixSeconds(Option<i64>), MaxAgeSeconds(Option<i64>), Unknown, }
 pub enum BrowserReason { InvalidPrefix, SameSite, SecureOnly, UserPreferences, Other, }
 pub enum Change { Added, Unobserved, Weakened, Strengthened, AttributeChanged, NewViolation, ContinuingViolation, ResolvedViolation, Unknown(ReasonCode), }
 pub enum Check { Secure, HttpOnly, HostOnly, Partitioned, Domain, Path, SameSite, Prefix, Lifetime, }

@@ -20,14 +20,14 @@ struct Config {
 struct Override {
     id: String,
     enabled: Option<bool>,
-    severity: Option<String>,
+    severity: Option<toml::Spanned<String>>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Declaration {
     #[serde(rename = "match", deserialize_with = "read_name")]
     pattern: Label,
-    origin: Option<String>,
+    origin: Option<toml::Spanned<String>>,
     purpose: String,
     #[serde(rename = "owner")]
     _owner: Option<String>,
@@ -46,7 +46,7 @@ struct Require {
     #[serde(default, deserialize_with = "optional_path")]
     path: Option<Label>,
     prefix: Option<Label>,
-    max_lifetime: Option<String>,
+    max_lifetime: Option<toml::Spanned<String>>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -149,6 +149,7 @@ fn validate_inner(input: &str, location: &mut (usize, &'static str)) -> Result<S
     };
 
     if input.len() > MAX_INPUT_BYTES {
+        *location = (1, "limit");
         return Err(Error::Policy);
     }
     let mut c: Config = toml::from_str(input).map_err(|err| {
@@ -179,7 +180,11 @@ fn validate_inner(input: &str, location: &mut (usize, &'static str)) -> Result<S
         )
     };
     *location = locate("version", 0);
-    if c.version == 0 || c.cookie.len() > MAX_FIELDS || c.suppress.len() > MAX_FIELDS {
+    if c.cookie.len() > MAX_FIELDS || c.suppress.len() > MAX_FIELDS || c.rule.len() > MAX_FIELDS {
+        *location = (1, "limit");
+        return Err(Error::Policy);
+    }
+    if c.version == 0 {
         return Err(Error::Policy);
     }
     *location = locate("default_mode", 0);
@@ -204,8 +209,10 @@ fn validate_inner(input: &str, location: &mut (usize, &'static str)) -> Result<S
         *location = locate("match", index);
         let origin = item
             .origin
-            .as_deref()
-            .map(|s| {
+            .as_ref()
+            .map(|value| {
+                *location = (line(value.span().start), "origin");
+                let s = value.get_ref();
                 let (origin, path) = parse_url(s).map_err(|_| Error::Policy)?;
                 // A policy origin must not smuggle a path that normalizes to "/".
                 if path != "/"
@@ -233,9 +240,17 @@ fn validate_inner(input: &str, location: &mut (usize, &'static str)) -> Result<S
                 path: r.path,
                 allowed_same_site: r.same_site,
                 prefix: r.prefix,
-                max_lifetime_seconds: r.max_lifetime.as_deref().map(seconds).transpose()?,
+                max_lifetime_seconds: r
+                    .max_lifetime
+                    .as_ref()
+                    .map(|value| {
+                        *location = (line(value.span().start), "max_lifetime");
+                        seconds(value.get_ref())
+                    })
+                    .transpose()?,
             },
         };
+        *location = locate("match", index);
         rule.validate().map_err(|_| Error::Policy)?;
         if rules.iter().any(|old| {
             overlaps(old.name_pattern.as_str(), rule.name_pattern.as_str())
@@ -249,7 +264,10 @@ fn validate_inner(input: &str, location: &mut (usize, &'static str)) -> Result<S
     for (index, item) in c.rule.iter().enumerate() {
         *location = locate("id", index);
         let id = rule(&item.id).ok_or(Error::Policy)?.id;
-        let severity = match (item.enabled, item.severity.as_deref()) {
+        let severity = match (
+            item.enabled,
+            item.severity.as_ref().map(|s| s.get_ref().as_str()),
+        ) {
             (Some(false), None) => None,
             (Some(false), _) | (_, None) => return Err(Error::Policy),
             (_, Some(level)) => Some(match level {
@@ -259,7 +277,10 @@ fn validate_inner(input: &str, location: &mut (usize, &'static str)) -> Result<S
                 "high" => Severity::High,
                 "critical" => Severity::Critical,
                 _ => {
-                    *location = locate("severity", index);
+                    *location = (
+                        line(item.severity.as_ref().ok_or(Error::Policy)?.span().start),
+                        "severity",
+                    );
                     return Err(Error::Policy);
                 }
             }),

@@ -1,6 +1,6 @@
 # Check a response and verify a fix
 
-Use a checkout of Cookie Inspector, stable Rust and a C toolchain with CMake.
+Use a checkout of Cookie Inspector, stable Rust 1.100 or later and a C toolchain with CMake.
 From the repository root, install the CLI locally, then run the example in an
 empty directory. The commands below use a POSIX shell and synthetic input.
 

@@ -12,6 +12,7 @@
 | `control-character` | Medium | 削除も対象 | rfc6265bis-22 §5.6 step 1 | control-character |
 | `domain-broad` | Low | 削除も対象 | rfc6265bis-22 §8.6 | domain-broad |
 | `domain-duplicate` | Low | 削除も対象 | rfc6265bis-22 §4.1.1 | domain-duplicate |
+| `domain-empty` | Info | 削除も対象 | rfc6265bis-22 §5.6.3, §5.7 step 10 | domain-empty |
 | `domain-invalid` | Medium | 削除も対象 | rfc6265bis-22 §5.6.3 | domain-invalid |
 | `domain-mismatch` | Medium | 削除も対象 | rfc6265bis-22 §5.7 step 10 | domain |
 | `domain-present` | Low | 削除も対象 | OWASP Session Management | domain-present |
@@ -47,6 +48,7 @@
 | `samesite-none-insecure` | High | 削除も対象 | rfc6265bis-22 §5.7 step 19 | samesite-none-insecure |
 | `scope-collision` | Medium | 削除も対象 | rfc6265bis-22 §8.6 | scope-collision |
 | `secure-missing` | Medium | 発行のみ | ASVS 3.3.1 | secure |
+| `secure-over-http` | Medium | 削除も対象 | rfc6265bis-22 §5.7 step 13 | secure-over-http |
 | `size-exceeds-limit` | Medium | 削除も対象 | rfc6265bis-22 §5.6 | size-exceeds-limit |
 | `undeclared-cookie` | Medium | 削除も対象 | Declared cookie policy | undeclared-cookie |
 | `unparseable-field` | Low | 削除も対象 | Set-Cookie | unparseable-field |

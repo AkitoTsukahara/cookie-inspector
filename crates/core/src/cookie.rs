@@ -46,6 +46,8 @@ pub enum Attribute {
     Partitioned,
     SameSite(Option<SameSite>),
     Domain(Option<Label>),
+    /// Explicit empty Domain. Unlike malformed text this selects host-only scope.
+    EmptyDomain,
     Path(#[cfg_attr(feature = "serde", serde(deserialize_with = "optional_path"))] Option<Label>),
     ExpiresUnixSeconds(Option<i64>),
     MaxAgeSeconds(Option<i64>),

@@ -6,7 +6,7 @@ Cookie Inspector は HTTP の Set-Cookie を解析し、属性の不足や用途
 
 ## インストールから修正の確認まで
 
-Rust stable、C コンパイラ、CMake を用意し、リポジトリのルートから次の例を実行します。POSIX シェルを使い、合成した応答だけを扱います。
+Rust stable（1.100 以上）、C コンパイラ、CMake を用意し、リポジトリのルートから次の例を実行します。POSIX シェルを使い、合成した応答だけを扱います。
 
 ```sh
 cargo install --locked --path crates/cli

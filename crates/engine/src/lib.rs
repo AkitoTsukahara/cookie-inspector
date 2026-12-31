@@ -137,6 +137,13 @@ pub struct Batch {
     pub cookies: Vec<ParsedCookie>,
 }
 
+fn uses_empty_domain(c: &ParsedCookie) -> bool {
+    c.metadata
+        .attributes
+        .as_ref()
+        .is_some_and(|attrs| attrs.contains(&Attribute::EmptyDomain))
+}
+
 impl Batch {
     pub fn new(url: Option<&str>, scope: &str, now: Option<i64>, issued: bool) -> Result<Self> {
         let parsed = url.map(ResponseUrl::parse).transpose()?;
@@ -190,8 +197,11 @@ impl Batch {
             partition_key: None,
             now_unix_seconds: self.now,
         };
-        self.cookies
-            .push(parse_set_cookie(field_value(line)?, &ctx).map_err(|_| Error::Input)?);
+        let cookie = parse_set_cookie(field_value(line)?, &ctx).map_err(|_| Error::Input)?;
+        if uses_empty_domain(&cookie) {
+            self.schema_version = 2;
+        }
+        self.cookies.push(cookie);
         Ok(())
     }
 
@@ -263,7 +273,12 @@ impl Batch {
         }
         let mut batch: Self = serde_json::from_str(s).map_err(|_| Error::Snapshot)?;
         let host = batch.origin.as_ref().map(|origin| origin.host.as_str());
-        if batch.schema_version != SCHEMA_VERSION
+        if batch.schema_version
+            != (if batch.cookies.iter().any(uses_empty_domain) {
+                2
+            } else {
+                SCHEMA_VERSION
+            })
             || batch.cookies.len() > MAX_FIELDS
             || batch
                 .cookies

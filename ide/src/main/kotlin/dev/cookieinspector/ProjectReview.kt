@@ -15,9 +15,9 @@ import java.awt.Dimension
 import javax.swing.*
 
 internal data class ResultRow(val file: VirtualFile, val path: String, val offset: Int,
-                             val rules: Set<String>, val unknown: Boolean) {
+                             val rules: Set<String>, val unknown: Boolean, val revision: Revision? = null) {
     fun accepts(pathFilter: String, rule: String, onlyUnknown: Boolean) =
-        (!onlyUnknown || unknown) && path.contains(pathFilter, true) && rules.any { it.contains(rule, true) }
+        revision?.current() != false && (!onlyUnknown || unknown) && path.contains(pathFilter, true) && rules.any { it.contains(rule, true) }
     override fun toString() = (if (unknown) "UNKNOWN  " else "") + path + "  " + rules.joinToString()
 }
 
@@ -36,12 +36,15 @@ class ProjectReview : AnAction() {
                 }
                 for (file in files) {
                     indicator.checkCanceled()
-                    rows.addAll(ReadAction.nonBlocking<List<ResultRow>> {
-                        if (!file.isValid || !index.isInContent(file)) return@nonBlocking emptyList()
-                        val psi = PsiManager.getInstance(project).findFile(file) ?: return@nonBlocking emptyList()
-                        val path = file.path.removePrefix(project.basePath.orEmpty() + "/")
-                        analyze(psi).map { ResultRow(file, path, it.range.startOffset, it.rules, it.unknown) }
-                    }.expireWith(project).executeSynchronously())
+                    val work = ReadAction.nonBlocking<Work?> {
+                        if (!file.isValid || !index.isInContent(file)) return@nonBlocking null
+                        PsiManager.getInstance(project).findFile(file)?.let(::capture)
+                    }.expireWith(project).executeSynchronously() ?: continue
+                    val checked = work.evaluate()
+                    indicator.checkCanceled()
+                    if (!checked.revision.current()) continue
+                    val path = file.path.removePrefix(project.basePath.orEmpty() + "/")
+                    rows.addAll(checked.hits.map { ResultRow(file, path, it.range.startOffset, it.rules, it.unknown, checked.revision) })
                 }
             }
             override fun onSuccess() {
@@ -84,6 +87,6 @@ private class ReviewDialog(val owner: Project, val rows: List<ResultRow>) : Dial
     override fun doOKAction() {
         val row = list.selectedValue ?: return
         super.doOKAction()
-        if (row.file.isValid) OpenFileDescriptor(owner,row.file,row.offset).navigate(true)
+        if (row.file.isValid && row.revision?.current() != false) OpenFileDescriptor(owner,row.file,row.offset).navigate(true)
     }
 }

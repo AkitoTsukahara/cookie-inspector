@@ -24,3 +24,8 @@ for path in Path(".github/workflows").glob("*.yml"):
         if not re.fullmatch(r'[\w./-]+@[a-f0-9]{40}', action):
             raise SystemExit(f"Unpinned action in {path}")
 print("Offline core and workflow checks passed")
+if any(package["rust_version"] != "1.100" for package in metadata["packages"]):
+    raise SystemExit("Review MSRV and CI matrix")
+for name, package in json.loads(Path("scripts/package-lock.json").read_text())["packages"].items():
+    if name and package.get("license") != "Apache-2.0":
+        raise SystemExit(f"Review npm license for {name}")
