@@ -6,10 +6,10 @@
 |---|---|---|
 | crates.io `cookie-inspector-core` | Rust 1.100 以上、既定は外部依存なし、任意 serde | 単体検証を先行。権限確認と #97、#98、#103 の証拠を揃えて #104 へ |
 | crates.io `cookie-inspector-report`、`cookie-inspector-observe` | Rust 1.100 以上、core。report は JSON、observe は http と JSON | core の取得と外部ビルド確認まで保留。CDP は実験扱い |
-| crates.io `cookie-inspector-engine` | Rust 1.100 以上、core、report、PSL ほか | 内部ヘルパーの分離と単体検証まで保留 |
-| crates.io `cookie-inspector-cli`、GitHub Releases `cookie-inspector` | engine、core、report、TLS。Linux x86_64、Windows x86_64、macOS arm64・x86_64 は個別の検証候補 | ソース配布とバイナリーを別判定。後者は #99 の対象機での導入と復旧が必要 |
-| npm `cookie-inspector-wasm` | engine、wasm-bindgen。Node 24、Chromium の検証から開始 | Rust 側は内部ビルド用。#100 の公開入口、型、対象環境確認まで保留 |
-| JetBrains Marketplace `dev.cookieinspector` | IDEA 261 系。Intel Mac を先行検証、engine のホスト別ヘルパーが必要 | #101 で配布単位と対応 CPU を決め、実機更新を確認するまで保留 |
+| crates.io `cookie-inspector-engine` | Rust 1.100 以上、core、report、PSL ほか | 内部ヘルパーを除外。依存の公開と最終ロックを待つ |
+| crates.io `cookie-inspector-cli`、GitHub Releases `cookie-inspector` | engine、core、report、TLS。Linux x86_64、Windows x86_64、macOS arm64・x86_64 は個別の検証候補 | ソース配布とバイナリーを別判定。後者の初回候補は Intel Mac のみ |
+| npm `cookie-inspector-wasm` | engine、wasm-bindgen。Node 24、Chromium の検証から開始 | Rust 側は内部ビルド用。private を維持し、公開名・来歴の確認まで保留 |
+| JetBrains Marketplace `dev.cookieinspector` | IDEA 261 系。Intel Mac を先行検証、engine のホスト別ヘルパーが必要 | Intel Mac 専用 ZIP。Marketplace での対象制限と署名を確認するまで保留 |
 
 上表はサポート保証を含まない。ビルド依存の正確な版は Cargo.lock と ide/build.gradle.kts を参照。npm と IDE はソースから同梱できるため、関連 crate のレジストリ公開は必須ではない。CI の check-versions.py は候補の名前・版、IDE ID、Cargo の公開無効設定を照合する。
 

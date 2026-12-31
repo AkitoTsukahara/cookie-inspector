@@ -1,4 +1,5 @@
 [package]
+exclude = ["/src/bin/", "/tests/"]
 name = "cookie-inspector-engine"
 description = "Shared offline CLI and WebAssembly diagnostics"
 repository = "https://github.com/AkitoTsukahara/cookie-inspector"

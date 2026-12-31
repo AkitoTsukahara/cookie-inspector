@@ -12,7 +12,6 @@ plugin = Path("ide/build.gradle.kts").read_text(encoding="utf-8")
 versions.update(re.findall(r'^version = "([^"]+)"$', plugin, flags=re.MULTILINE))
 if len(versions) != 1 or not re.search(r'^version = "', plugin, flags=re.MULTILINE):
     raise SystemExit("Workspace and IDE versions must match")
-print("Distribution version", versions.pop())
 
 # The preview channel table is reviewed alongside changes to packaging.
 channels = Path("docs/development/CHANNELS.md").read_text(encoding="utf-8")
@@ -25,3 +24,7 @@ descriptor = Path("ide/src/main/resources/META-INF/plugin.xml").read_text(encodi
 plugin_id = re.search(r"<id>([^<]+)</id>", descriptor)
 if not plugin_id or f"`{plugin_id[1]}`" not in channels:
     raise SystemExit("Review plugin identity in CHANNELS.md")
+npm = json.loads(Path("crates/wasm/package.json").read_text(encoding="utf-8"))
+if npm["name"] != "cookie-inspector-wasm" or npm["version"] not in versions or npm["private"] is not True:
+    raise SystemExit("Review npm identity and private packaging")
+print("Distribution version", versions.pop())

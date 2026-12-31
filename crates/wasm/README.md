@@ -1,5 +1,31 @@
 # Cookie Inspector for JavaScript
 
+## Using a local package
+
+With Node.js 24, install the verified tarball with
+`npm install --ignore-scripts ./cookie-inspector-wasm-0.1.0.tgz`.
+In Node ESM use `import api from 'cookie-inspector-wasm'`. CommonJS uses
+`const api = require('cookie-inspector-wasm')`. Both initialize synchronously.
+Call `JSON.parse(api.inspect('sid=demo'))`. TypeScript declarations are included.
+
+For Web ESM, resolve the following module through your build tool or import map.
+Serve the asset exported as `cookie-inspector-wasm/web/wasm` beside the module
+as `index_bg.wasm` with MIME type `application/wasm`.
+
+```js
+import init, { inspect } from 'cookie-inspector-wasm/web';
+await init();
+const report = JSON.parse(inspect('sid=demo'));
+```
+
+Handle rejected initialization and thrown input errors separately. Avoid logging
+input or raw exceptions. Only the exported paths are supported. Web CommonJS,
+Node versions outside 24 and browsers other than tested Chromium are unverified.
+Keep the previous tarball and lockfile. Test upgrades in a clean install and
+restore both together on rollback. Never mix JS and Wasm from different builds.
+
+## Building from source
+
 Build from the repository root with Rust stable and Node.js for the examples.
 
 ```sh

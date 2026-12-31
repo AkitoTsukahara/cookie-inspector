@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 import zipfile
 from pathlib import Path
+from notices import checksum, host, notices, sha
 
 system = {"Darwin":"mac", "Linux":"linux", "Windows":"windows"}[platform.system()]
 cpu = {"amd64":"x86_64", "arm64":"aarch64"}.get(platform.machine().lower(), platform.machine().lower())
@@ -15,14 +16,31 @@ if cpu == "x86_64" and system != "mac":
 target = f"{system}-{cpu}"
 name = "cookie-inspector-ide" + (".exe" if system == "windows" else "")
 archive, = Path("ide/build/distributions").glob(f"*-{target}.zip")
+# Keep the Gradle output intact. Only the inspected candidate ZIP is distributable.
+output = Path("target/candidates/ide")
+output.mkdir(parents=True, exist_ok=True)
+candidate = output / archive.name
+with zipfile.ZipFile(archive) as source:
+    jars = {Path(n).name: source.read(n) for n in source.namelist()
+            if n.endswith(".jar") and not Path(n).name.startswith("cookie-inspector-")}
+    files = notices("cookie-inspector-engine", host(), jars)
+    with zipfile.ZipFile(candidate, "w", zipfile.ZIP_DEFLATED) as z:
+        for item in source.infolist():
+            z.writestr(item, source.read(item))
+        for filename, contents in files.items():
+            z.writestr("cookie-inspector/notices/" + filename, contents)
+digest = checksum(candidate)
+assert digest.read_text().split()[0] == sha(candidate.read_bytes())
 with tempfile.TemporaryDirectory() as temp:
     plugins = Path(temp)/"plugins"
     folder = plugins/"cookie-inspector"
     for stage in ("install", "replace"):
         if folder.exists():
             shutil.rmtree(folder)
-        with zipfile.ZipFile(archive) as z:
+        with zipfile.ZipFile(candidate) as z:
             z.extractall(plugins)
+        for filename, contents in files.items():
+            assert (folder/"notices"/filename).read_bytes() == contents
         jar, = (folder/"lib").glob("cookie-inspector-*.jar")
         with zipfile.ZipFile(io.BytesIO(jar.read_bytes())) as z:
             path = f"native/{target}/{name}"
