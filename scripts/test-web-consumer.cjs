@@ -1,4 +1,4 @@
-// Load only the installed private package. Intercept all browser requests locally.
+// Load only the installed package. Intercept all browser requests locally.
 const {chromium} = require('playwright-core');
 const fs = require('node:fs');
 const {createRequire} = require('node:module');
@@ -9,7 +9,7 @@ async function check() {
     const page=await browser.newPage({serviceWorkers:'block'});
     const prefix='https://app.example.test/';
     const resolve=createRequire(process.cwd()+'/consumer.cjs').resolve;
-    const read=name=>fs.readFileSync(resolve('cookie-inspector-wasm/web'+(name.endsWith('.wasm')?'/wasm':'')));
+    const read=name=>fs.readFileSync(resolve('@akito_tsukahara/cookie-inspector-wasm/web'+(name.endsWith('.wasm')?'/wasm':'')));
     await page.route('**/*', request=>{
       const url=request.request().url();
       if(url===prefix) return request.fulfill({contentType:'text/html',body:'<!doctype html>'});

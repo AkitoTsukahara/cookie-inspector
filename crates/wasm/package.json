@@ -1,10 +1,16 @@
 {
-  "name": "cookie-inspector-wasm",
+  "name": "@akito_tsukahara/cookie-inspector-wasm",
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
   "description": "Offline cookie metadata diagnostics for Node and the Web",
-  "repository": "github:AkitoTsukahara/cookie-inspector",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AkitoTsukahara/cookie-inspector.git",
+    "directory": "crates/wasm"
+  },
+  "homepage": "https://akitotsukahara.github.io/cookie-inspector/",
+  "bugs": "https://github.com/AkitoTsukahara/cookie-inspector/issues",
   "engines": { "node": ">=24 <25" },
   "files": ["node", "web", "UPGRADING.md", "DEPENDENCIES.json", "LICENSES.txt", "COPYRIGHT-library.html", "THIRD_PARTY.md", "MPL-2.0"],
   "main": "./node/index.js",

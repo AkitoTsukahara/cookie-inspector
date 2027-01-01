@@ -29,7 +29,7 @@ plugin_id = re.search(r"<id>([^<]+)</id>", descriptor)
 if not plugin_id or f"`{plugin_id[1]}`" not in channels:
     raise SystemExit("Review plugin identity in CHANNELS.md")
 npm = json.loads(Path("crates/wasm/package.json").read_text(encoding="utf-8"))
-if npm["name"] != "cookie-inspector-wasm" or npm["version"] not in versions or npm["private"] is not True:
+if npm["name"] != "@akito_tsukahara/cookie-inspector-wasm" or npm["version"] not in versions or npm["private"] is not True:
     raise SystemExit("Review npm identity and private packaging")
 if any(key in npm for key in ("scripts", "dependencies", "optionalDependencies", "peerDependencies",
                               "bundleDependencies", "bundledDependencies", "publishConfig")):

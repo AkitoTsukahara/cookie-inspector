@@ -6,14 +6,15 @@ Use synthetic inputs for tests and keep raw fields out of logs.
 
 ## Node.js 24 and TypeScript
 
-With Node.js 24, install the verified tarball with
-`npm install --ignore-scripts ./cookie-inspector-wasm-0.1.0.tgz`.
-In Node ESM use `import api from 'cookie-inspector-wasm'`. CommonJS uses
-`const api = require('cookie-inspector-wasm')`. Both initialize synchronously.
+Install with `npm install @akito_tsukahara/cookie-inspector-wasm@0.1.0`.
+For a verified local archive, use
+`npm install --ignore-scripts ./akito_tsukahara-cookie-inspector-wasm-0.1.0.tgz`.
+In Node ESM use `import api from '@akito_tsukahara/cookie-inspector-wasm'`. CommonJS uses
+`const api = require('@akito_tsukahara/cookie-inspector-wasm')`. Both initialize synchronously.
 TypeScript declarations are included.
 
 ```js
-const { inspect } = require('cookie-inspector-wasm');
+const { inspect } = require('@akito_tsukahara/cookie-inspector-wasm');
 const report = JSON.parse(inspect('sid=demo; SameSite=None'));
 console.log(report.findings.map(f => f.rule));
 ```
@@ -25,11 +26,11 @@ establish whether a browser stored or sent a cookie.
 ## Browser modules
 
 For Web ESM, resolve the following module through your build tool or import map.
-Serve the asset exported as `cookie-inspector-wasm/web/wasm` beside the module
+Serve the asset exported as `@akito_tsukahara/cookie-inspector-wasm/web/wasm` beside the module
 as `index_bg.wasm` with MIME type `application/wasm`.
 
 ```js
-import init, { inspect } from 'cookie-inspector-wasm/web';
+import init, { inspect } from '@akito_tsukahara/cookie-inspector-wasm/web';
 await init();
 const report = JSON.parse(inspect('sid=demo'));
 ```
@@ -42,6 +43,7 @@ restore both together on rollback. Never mix JS and Wasm from different builds.
 
 ## 日本語ガイド
 
+`npm install @akito_tsukahara/cookie-inspector-wasm@0.1.0` で導入します。
 Node.js 24 では上記の CommonJS または ESM の例を使用できます。型定義を同梱しています。
 入力は Set-Cookie のフィールド値を1行ずつ渡します。例の末尾に `; Secure` を追加すると
 `samesite-none-insecure` の警告が消えます。静的解析ではブラウザーへの保存や送信を確認できません。
@@ -72,7 +74,7 @@ an exact Unix time in seconds (a JavaScript safe integer) and choose
 against a URL without asserting that a server sent it.
 
 ```js
-const { inspectWithOptions } = require('cookie-inspector-wasm');
+const { inspectWithOptions } = require('@akito_tsukahara/cookie-inspector-wasm');
 const report = inspectWithOptions('sid=demo', 'https://example.org/', undefined, 0, 'static');
 ```
 
@@ -90,7 +92,7 @@ Use `lifecycle(input)` with one [versioned flow](../../docs/LIFECYCLE.md).
 It accepts and returns JSON strings. Download the [sample flow](../../fixtures/lifecycle.json) to try it.
 
 ```js
-const { lifecycle } = require('cookie-inspector-wasm');
+const { lifecycle } = require('@akito_tsukahara/cookie-inspector-wasm');
 // Save the linked example as lifecycle.json first.
 const input = require('node:fs').readFileSync('lifecycle.json', 'utf8');
 const report = JSON.parse(lifecycle(input));
