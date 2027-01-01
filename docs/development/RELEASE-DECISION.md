@@ -1,6 +1,6 @@
 # 第四段階の初回公開判定
 
-**初回対象は cookie-inspector-core 0.1.0 のみ。公開は保留。** #88 の[本人確認事項](CHANNELS.md)と最終候補の照合が残る。ほかの経路は対象外。公開の判断・実施と問題版の撤回はリポジトリ所有者本人だけが行う。
+**GitHub Releases の v0.1.0 は Rust コアのソースを公開済み。** crates.io は cookie-inspector-core 0.1.0 単体の設定変更と事前検証まで承認済み。#88 の[本人確認事項](CHANNELS.md)は完了。正式な登録、権限の管理、撤回は本人のみが実施する。[本人用の照合手順](CORE-PUBLISH.md)と #115 で追跡する。
 
 ## 初回候補を単独で確認する
 
@@ -13,9 +13,9 @@ python3 scripts/rehearse.py core
 
 Validation の check で同じ演習を行う。通常の cargo package で Cargo.lock を含め、作成元コミット、LICENSE、既定と serde のテスト、ドキュメント、展開物だけに依存する外部プロジェクトで README の Rust 例を検査する。改変と欠落を検出し、正常なコピーを復元する。対象は target/candidates/core/ の単一ファイルと照合用 SHA-256、記録は target/candidates/core.json。5個まとめて内部依存を差し替える crates 演習の成果物とは分ける。
 
-この段階は publish = false のまま行う。実際に公開を決定した場合は別の変更で core だけを対象に設定と CI の検査を見直し、最終コミットから再作成して照合する。未公開名の利用可否、初回登録後の owner、レジストリからの取得はこの演習では確定しない。
+GitHub 配布物は公開無効時点のアーカイブを維持する。レジストリ候補では来歴と公開設定が変わるため SHA-256 を別々に記録する。
 
-## 証拠と判定単位
+## 第四段階の当初の判定記録（GitHub 配布前）
 
 [基準 da18b06](https://github.com/AkitoTsukahara/cookie-inspector/commit/da18b06270f8aa1a6655798ce4b21747b089d2fa) の [PR 検証](https://github.com/AkitoTsukahara/cookie-inspector/actions/runs/52918429563) と [Intel Mac 実測](../research/14-distribution-candidates.md) は、各候補を再検証する際の比較基準。下表の #103 の証拠は **今回の Validation で全ジョブが成功した同一 SHA** のジョブログに限る。PR の一時マージ SHA、main の SHA、署名後のハッシュを区別する。再ビルドや署名でバイト列が変われば再照合する。過去の成功を新しいファイルに引き継がない。
 

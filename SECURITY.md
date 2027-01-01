@@ -10,6 +10,6 @@ observed behavior, and a minimal reproduction with invented data. For a
 possible disclosure, describe which field appeared in which output and use
 a synthetic marker in the reproduction.
 
-During the preview, fixes target the current main branch. There are no
+Fixes target the current main branch. There are no
 supported older release lines. The maintainer will coordinate validation,
 a fix and disclosure through the private report.

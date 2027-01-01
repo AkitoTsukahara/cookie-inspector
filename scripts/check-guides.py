@@ -23,4 +23,7 @@ for language in ("rust", "toml"):
     blocks = [re.findall(r"```" + language + r"\n(.*?)```", page.read_text(encoding="utf-8"), re.S)
               for page in docs[2:4]]
     assert blocks[0] and blocks[0] == blocks[1], language
+for page in [*docs[2:4], Path("site/index.html")]:
+    content = page.read_text(encoding="utf-8")
+    assert 'tag = "v0.1.0"' in content and '/releases/tag/v0.1.0' in content, page
 print("Guide paths, anchors and bilingual commands checked")

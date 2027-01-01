@@ -20,7 +20,7 @@
 <main class="wrap" id="top">
 <section class="hero">
 <div>
-<div class="eyebrow"><span></span> RUST LIBRARY &nbsp; / &nbsp; PREVIEW</div>
+<a class="eyebrow" href="https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/v0.1.0"><span></span> RUST LIBRARY &nbsp; / &nbsp; v0.1.0 ↗</a>
 <h1 data-en="Inspect cookies.&#10;Keep values private.">Cookie の属性を、&#10;値を残さずに診断。</h1>
 <p data-en="Check Set-Cookie headers for missing attributes and compare changes in Rust. Runs offline with no dependencies by default.">Set-Cookie の指定漏れや、修正前後の違いを調べる Rust ライブラリ。既定の外部依存はゼロ。オフラインで動作します。</p>
 <div class="actions"><a class="primary" href="#demo" data-en="Try the demo ↓">デモを試す ↓</a><a class="secondary" href="#start" data-en="Start with Rust →">Rust で始める →</a></div>
@@ -47,9 +47,9 @@
 <section id="start">
 <div class="kicker">02 &nbsp; / &nbsp; QUICKSTART</div>
 <h2 data-en="Run your first check">最初の診断を実行する</h2>
-<p data-en="Use Git and Rust 1.100 or later. The preview is installed from a pinned Git commit. Only cookie-inspector-core is needed.">Rust 1.100 以上と Git を用意してください。プレビュー版は Git から取得します。必要なのは cookie-inspector-core だけです。</p>
+<p data-en="Use Git and Rust 1.100 or later. Add the v0.1.0 tag to Cargo.toml. Only cookie-inspector-core is needed.">Rust 1.100 以上と Git を用意してください。Cargo.toml で v0.1.0 タグを指定します。必要なのは cookie-inspector-core だけです。</p>
 <div class="snippet"><div class="bar"><b>Cargo.toml</b><button type="button" data-copy="toml" data-en="Copy">コピー</button></div><pre><code id="toml">[dependencies]
-cookie-inspector-core = { git = "https://github.com/AkitoTsukahara/cookie-inspector.git", rev = "37e64bf19968211d7f92accc893317878196452e" }</code></pre></div>
+cookie-inspector-core = { git = "https://github.com/AkitoTsukahara/cookie-inspector.git", tag = "v0.1.0" }</code></pre></div>
 <div class="snippet"><div class="bar"><b>src/main.rs</b><button type="button" data-copy="rust" data-en="Copy">コピー</button></div><pre><code id="rust">use cookie_inspector_core::{diagnose_issued, parse_set_cookie, DiagnosisContext, ParseContext};
 
 fn main() {
@@ -73,6 +73,22 @@ fn main() {
 <article><b>03 / Sent</b><h3 data-en="A request included it">リクエストで送信した</h3><p data-en="Check the actual request in context. The presence of a stored cookie is insufficient.">保存されていても毎回送られるとは限りません。送信先や条件とあわせてリクエストを確認します。</p></article>
 </div>
 <p data-en="The parser keeps metadata such as value length. Names, paths and domains can be sensitive. Keep real headers out of logs and reports.">解析結果には値の長さなどが残ります。名前・パス・ドメインも機密情報になり得ます。ログや報告に実際のヘッダーを含めないでください。</p>
+</section>
+<section id="faq">
+<div class="kicker">04 &nbsp; / &nbsp; FAQ</div>
+<h2 data-en="Using the release">リリース版の使い方</h2>
+<a class="release" href="https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/v0.1.0" data-en="Download the Rust core · v0.1.0 ↗">Rust コア v0.1.0 をダウンロード ↗</a>
+<details><summary data-en="Can I use it without Git?">Git がなくても使えますか？</summary>
+<p data-en="Download the ZIP, .crate and SHA256SUMS from the release. In that folder, verify both archives with the command below. If either check fails, stop.">配布ページから ZIP、.crate、SHA256SUMS の3点を同じフォルダーに保存し、以下のコマンドで照合します。どちらかが一致しない場合は使用を中止してください。</p>
+<pre>macOS  · shasum -a 256 -c SHA256SUMS
+Linux  · sha256sum -c SHA256SUMS</pre>
+<p data-en="Extract the ZIP in your project root and replace the Git dependency with this line.">ZIP をプロジェクト直下に展開し、Git の依存指定を次の行に置き換えます。</p>
+<pre>cookie-inspector-core = { path = "./cookie-inspector-core-0.1.0" }</pre></details>
+<details><summary data-en="Is the library available on crates.io?">crates.io から導入できますか？</summary>
+<p data-en="v0.1.0 is currently available on GitHub only. Use the Git tag or ZIP. The CLI, npm package and IDE plugin are separate projects in this repository and are not included in this release.">現在の配布先は GitHub のみです。タグか ZIP を使ってください。CLI、npm パッケージ、IDE プラグインは v0.1.0 の配布対象外です。</p></details>
+<details><summary data-en="How do I get help?">質問や不具合の報告先は？</summary>
+<p data-en="Include your Rust version and a synthetic example. Never attach actual headers. Use a private report for security concerns.">Rust の版と合成した再現例を添えてください。実際のヘッダーは送らず、セキュリティ上の懸念は非公開で報告してください。</p>
+<a href="https://github.com/AkitoTsukahara/cookie-inspector/issues/new" data-en="Open an issue ↗">Issue を作成 ↗</a> · <a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/SECURITY.md" data-en="Report privately ↗">非公開で報告 ↗</a></details>
 </section>
 <section class="more">
 <h2 data-en="Explore the guides">目的別ガイド</h2>

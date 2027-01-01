@@ -2,7 +2,7 @@
 
 [第四段階の経路別判定と復旧演習](RELEASE-DECISION.md) · [Apple Silicon 実機検証 #109](https://github.com/AkitoTsukahara/cookie-inspector/issues/109)
 
-対象は 0.1.0 の開発版。リリースタグ、署名、公開は未実施。Cargo workspace をバージョンの基準とし、Gradle と非公開の npm パッケージも同じ版にする。スキーマ番号と利用者のポリシー版は別に管理する。
+[v0.1.0](https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/v0.1.0) は Rust コア単体を GitHub で配布中。crates.io への登録は[本人用手順](CORE-PUBLISH.md)で管理する。Cargo workspace をバージョンの基準とし、Gradle と非公開の npm パッケージも同じ版にする。スキーマ番号と利用者のポリシー版は別に管理する。
 
 ## 再現手順
 
@@ -44,7 +44,7 @@ cargo +nightly fuzz run set_cookie target/fuzz-corpus -- -runs=30000 -max_len=81
 [URL とサフィックスの検証記録](../research/07-scope-comparison.md) に従い、同梱データの版と帰属を確認する。
 
 1. 同一コミットで全ジョブを通し、配布名の利用可否、所有アカウントと公開権限、商標、依存物のライセンスと必要な帰属を確認する。MIT は自作部分に適用する。ロックファイルと配布物を照合し、Gradle ラッパー、Gson、TLS 実装、ルート証明書などの条件を含める。
-2. crates.io は `publish = false` を維持する。公開を決めた crate だけを明示的に許可し、core → report・observe → engine → CLI の依存順にパッケージを検証する。開発用の IDE ヘルパーは一般配布から除く。公開前に空の利用プロジェクトでサンプルを実行する。
+2. workspace の `publish = false` を維持し、core のみ crates-io に限定する。後続を選択した際はcore → report・observe → engine → CLI の依存順にパッケージを検証する。開発用の IDE ヘルパーは一般配布から除く。公開前に空の利用プロジェクトでサンプルを実行する。
 3. CLI は対象 OS・CPU ごとに Rust コアをリンクした release バイナリーを用意し、LICENSE、帰属表示、バージョン、チェックサムを添える。各対象機で標準入力、終了コード、TLS、リダイレクト抑止を再確認する。
 4. npm は Node とブラウザ向けの JS、型定義、コアを含む Wasm を同時に生成する。空のアプリから両形式を読み込み、公開範囲とファイル一覧を検証する。`scripts/package.json` は検証専用の private パッケージ。
 5. JetBrains Marketplace では ID `dev.cookieinspector` と対応ビルド範囲を確認する。現状の ZIP はビルド機専用。初回は Intel Mac 専用 ZIP に限定する。署名、Plugin Verifier、実機でのロード・更新・障害時表示を対象ごとに確認する。

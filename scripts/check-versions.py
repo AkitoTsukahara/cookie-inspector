@@ -15,11 +15,15 @@ if len(versions) != 1 or not re.search(r'^version = "', plugin, flags=re.MULTILI
 
 # The preview channel table is reviewed alongside changes to packaging.
 channels = Path("docs/development/CHANNELS.md").read_text(encoding="utf-8")
+core = "cookie-inspector-core"
+if core not in {p["name"] for p in metadata["packages"]}:
+    raise SystemExit("Missing release crate")
 for package in metadata["packages"]:
     if f'`{package["name"]}`' not in channels or f'`{package["version"]}`' not in channels:
         raise SystemExit("Update candidate names and versions in CHANNELS.md")
-    if package["publish"] != []:
-        raise SystemExit("Review release permissions before enabling registry publication")
+    allowed = ["crates-io"] if package["name"] == core else []
+    if package["publish"] != allowed:
+        raise SystemExit(f"Unexpected registry permissions for {package['name']}")
 descriptor = Path("ide/src/main/resources/META-INF/plugin.xml").read_text(encoding="utf-8")
 plugin_id = re.search(r"<id>([^<]+)</id>", descriptor)
 if not plugin_id or f"`{plugin_id[1]}`" not in channels:

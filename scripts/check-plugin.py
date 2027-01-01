@@ -4,8 +4,10 @@ import json
 import platform
 import shutil
 import subprocess
+import sys
 import tempfile
 import zipfile
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from notices import checksum, host, notices, sha
 
@@ -15,6 +17,7 @@ if cpu == "x86_64" and system != "mac":
     cpu = "amd64"
 target = f"{system}-{cpu}"
 name = "cookie-inspector-ide" + (".exe" if system == "windows" else "")
+version = subprocess.check_output([sys.executable, "scripts/check-versions.py"], text=True).split()[-1]
 archive, = Path("ide/build/distributions").glob(f"*-{target}.zip")
 # Keep the Gradle output intact. Only the inspected candidate ZIP is distributable.
 output = Path("target/candidates/ide")
@@ -45,7 +48,13 @@ with tempfile.TemporaryDirectory() as temp:
         with zipfile.ZipFile(io.BytesIO(jar.read_bytes())) as z:
             path = f"native/{target}/{name}"
             assert [entry for entry in z.namelist() if entry.startswith("native/") and not entry.endswith("/")] == [path]
-            assert b"dev.cookieinspector" in z.read("META-INF/plugin.xml")
+            descriptor = ET.fromstring(z.read("META-INF/plugin.xml"))
+            assert descriptor.findtext("id") == "dev.cookieinspector"
+            assert descriptor.findtext("name") == "Cookie Inspector"
+            assert descriptor.findtext("vendor") == "AkitoTsukahara"
+            assert descriptor.findtext("version") == version
+            assert descriptor.find("idea-version").attrib == {"since-build": "261", "until-build": "261.*"}
+            assert descriptor.findtext("description", "").strip()
             assert z.read("META-INF/THIRD_PARTY.md") == Path("THIRD_PARTY.md").read_bytes()
             binary = Path(temp)/name
             binary.write_bytes(z.read(path))
