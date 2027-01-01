@@ -2,6 +2,14 @@
 
 [第四段階の経路別判定と復旧演習](RELEASE-DECISION.md) · [Apple Silicon 実機検証 #109](https://github.com/AkitoTsukahara/cookie-inspector/issues/109)
 
+## v0.1.0 の配布状況
+
+[GitHub の Rust コア](https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/v0.1.0) は公開済み。タグと添付物は維持する。後続の公開作業はそれぞれ所有者の判断を受ける。
+
+- [#115 crates.io 登録と公開後の照合](https://github.com/AkitoTsukahara/cookie-inspector/issues/115) · [手順](CORE-PUBLISH.md)
+- [#113 npm の公開準備](https://github.com/AkitoTsukahara/cookie-inspector/issues/113)
+- [#114 Marketplace の掲載準備](https://github.com/AkitoTsukahara/cookie-inspector/issues/114) · [#109 別端末での確認](https://github.com/AkitoTsukahara/cookie-inspector/issues/109)
+
 ## 第四段階　初回公開に向けた検証と配布判断
 
 [親 Issue #87](https://github.com/AkitoTsukahara/cookie-inspector/issues/87) で17件を管理する。[実装全体のレビュー](../research/12-public-release-review.md) に再現手順、結果、未確認事項をまとめた。

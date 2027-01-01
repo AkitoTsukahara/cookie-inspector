@@ -31,6 +31,14 @@ async function main() {
     await page.goto(root);
     for (const lang of ['ja','en']) {
       assert.equal(await page.locator('html').getAttribute('lang'),lang);
+      const release = 'https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/v0.1.0';
+      for (const selector of ['a.eyebrow', '#faq .release']) {
+        assert.equal(await page.getAttribute(selector, 'href'), release);
+      }
+      assert.equal(await page.locator('#faq details').count(), 3);
+      for (const summary of await page.locator('#faq summary').all()) await summary.click();
+      assert.equal(await page.locator('#faq details[open]').count(), 3);
+      assert.match(await page.innerText('#faq'), /sha256sum -c SHA256SUMS/);
       for (const width of [320,390,768,1280]) {
         await page.setViewportSize({width, height:800});
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));

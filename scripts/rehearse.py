@@ -1,4 +1,6 @@
 """Generate fresh local candidates, record provenance and exercise fail-closed recovery."""
+import base64
+import hashlib
 import json
 from pathlib import Path
 import platform
@@ -101,6 +103,19 @@ def record(channel, folder, revision):
                    system=platform.system(), release=platform.release(), host=host(), tools=tools,
                    cargo_lock=sha(Path("Cargo.lock").read_bytes()), unsigned=True,
                    sha256=expected, contents={a: members(folder / a) for a in archives})
+    if channel == "npm":
+        archive = archives[0]
+        expected_files = {"package/" + name for name in (
+            "package.json", "LICENSE", "README.md", "DEPENDENCIES.json", "THIRD_PARTY.md",
+            "UPGRADING.md", "LICENSES.txt", "MPL-2.0", "COPYRIGHT-library.html", "web/package.json")}
+        expected_files.update(f"package/{mode}/{name}" for mode in ("node", "web")
+                              for name in ("index.js", "index.d.ts", "index_bg.wasm", "index_bg.wasm.d.ts"))
+        with tarfile.open(folder / archive) as package:
+            if (not all(item.isfile() for item in package) or
+                    sorted(package.getnames()) != sorted(expected_files)):
+                raise ValueError("Review npm tarball contents")
+        digest = hashlib.sha512((folder / archive).read_bytes()).digest()
+        receipt["integrity"] = "sha512-" + base64.b64encode(digest).decode("ascii")
     verify(folder, expected)
     recover(folder, expected, archives[-1])
     verify(folder, expected)

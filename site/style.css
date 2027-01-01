@@ -95,3 +95,10 @@ footer{font-size:12px;gap:10px}
 }
 :lang(ja) h1{font-weight:700;letter-spacing:-.035em}
 @media(max-width:480px){h2{font-size:clamp(20px,5.6vw,25px)}}
+
+#faq a{color:var(--rust);text-decoration:underline;text-underline-offset:4px;font-weight:600}
+.release{display:inline-block;margin:4px 0 24px}
+details{padding:18px 0;border-top:1px solid var(--line)}
+summary{cursor:pointer;font-weight:700;font-size:18px}
+details p{margin:12px 0}
+details pre{border-radius:10px;font-size:14px}

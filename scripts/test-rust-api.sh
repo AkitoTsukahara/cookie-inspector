@@ -22,11 +22,12 @@ PY
 cd "$work"
 mkdir fixtures
 cp "$root"/fixtures/snapshot-v*.json fixtures/
-cargo +stable run --quiet
+test "$(cargo +stable run --quiet)" = "samesite-none-insecure"
+grep -Fq 'cookie-inspector.git?tag=v0.1.0#adc05979622ed0bf604380439438d3e6b0668556' Cargo.lock
 cp Cargo.toml current.toml
 cp Cargo.lock current.lock
 # Keep a pre-schema-2 reader independently of the current quickstart.
-sed -e 's/rev = "[a-f0-9]*"/rev = "b39c7d75ba4eed530c9061c961a7ab3779b9183d"/' -e '/^cookie-inspector-report = /d' -e 's/^cookie-inspector-core = /cookie-inspector-engine = /' Cargo.toml > legacy.toml
+sed -e 's/tag = "v[0-9.]*"/rev = "b39c7d75ba4eed530c9061c961a7ab3779b9183d"/' -e '/^cookie-inspector-report = /d' -e 's/^cookie-inspector-core = /cookie-inspector-engine = /' Cargo.toml > legacy.toml
 mv legacy.toml Cargo.toml
 cp src/main.rs quickstart.rs
 cat > src/main.rs <<'RS'

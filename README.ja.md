@@ -2,17 +2,17 @@
 
 HTTP の `Set-Cookie` を解析する Rust ライブラリです。属性の指定漏れを見つけ、用途ごとのポリシーを検査し、リリース前後で Cookie の変化を比較できます。
 
-[操作できるガイド](https://akitotsukahara.github.io/cookie-inspector/?lang=ja) · [English](README.md) · [コアの使用例](crates/core/README.md) · [CLI で試す](QUICKSTART.ja.md)
+[v0.1.0 の配布物](https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/v0.1.0) · [操作できるガイド](https://akitotsukahara.github.io/cookie-inspector/?lang=ja) · [English](README.md) · [コアの使用例](crates/core/README.md) · [CLI で試す](QUICKSTART.ja.md)
 
 ## インストール
 
 `cookie-inspector-core` はオフラインで動作し、**既定では外部依存がありません**。Cookie の値は保持せず、値の長さなどのメタデータを扱います。メタデータをシリアライズする場合は `serde` 機能を有効にします。
 
-Rust 1.100 以上と Git を用意してください。プレビュー版は crates.io には未公開です。`Cargo.toml` に次の依存関係を追加します。
+**v0.1.0** は GitHub で Rust ライブラリのソースを配布しています。Rust 1.100 以上と Git を用意してください。`Cargo.toml` に次の依存関係を追加します。
 
 ```toml
 [dependencies]
-cookie-inspector-core = { git = "https://github.com/AkitoTsukahara/cookie-inspector.git", rev = "37e64bf19968211d7f92accc893317878196452e" }
+cookie-inspector-core = { git = "https://github.com/AkitoTsukahara/cookie-inspector.git", tag = "v0.1.0" }
 ```
 
 ## Secure の指定漏れを見つける
@@ -47,7 +47,17 @@ fn main() {
 
 発行を確認できても、ブラウザが保存・送信したかは別途観測が必要です。削除指示だけでは削除の完了やサーバー側のログアウトは確認できません。`UNKNOWN` は判定に必要な情報が不足していることを表します。
 
+## よくある質問
+
+**Git なしで使えますか？** [core の ZIP、.crate、SHA256SUMS](https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/v0.1.0) をダウンロードしてください。macOS は `shasum -a 256 -c SHA256SUMS`、Linux は `sha256sum -c SHA256SUMS` で両方のファイルを照合します。ZIP をプロジェクト直下に展開し、Git の指定を `cookie-inspector-core = { path = "./cookie-inspector-core-0.1.0" }` に置き換えます。[更新と復旧](UPGRADING.md)も参照してください。
+
+**crates.io から使えますか？** 現在の配布先は GitHub のみです。版番号だけでは導入できないため、上記のタグか ZIP を使ってください。
+
+**質問や不具合はどこへ送ればよいですか？** Rust の版と合成した再現例を添えて [Issue](https://github.com/AkitoTsukahara/cookie-inspector/issues/new) を作成してください。セキュリティ上の懸念は非公開で報告してください。
+
 ## ほかの使い方
+
+v0.1.0 の配布物は Rust コア単体です。以下はソースからビルドできる関連ツールの案内です。
 
 [CLI と CI](crates/cli/README.md) · [診断の読み方](docs/DIAGNOSTICS.md) · [ルール一覧](docs/RULES.md) · [レポート](crates/report/README.md) · [JavaScript と WebAssembly](crates/wasm/README.md) · [IntelliJ IDEA](ide/README.md)
 
