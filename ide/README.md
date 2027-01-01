@@ -1,6 +1,6 @@
 # Cookie Inspector for IntelliJ IDEA
 
-Preview for IntelliJ IDEA 2026.1 (261). The ZIP includes an offline Rust
+Preview targeting IntelliJ IDEA 2026.3 (263). The ZIP includes an offline Rust
 executable for the OS and CPU that built it. Build on the target platform
 with JDK 21 and Rust stable. No language plugin is required.
 
@@ -13,12 +13,28 @@ Select **Settings → Plugins → Install Plugin from Disk** and choose the
 matching ZIP from `build/distributions`. A local IDEA installation can be
 selected with `-PlocalIde=/path/to/IDE` (on macOS, use the Contents directory).
 
-For a prebuilt ZIP, use only the Intel Mac build with IDEA 2026.1
-(261.22158.277) on macOS 15.8.5. Verify the ZIP with
+For a macOS test build, check **Help → About** before installing. Choose
+`mac-x86_64` for an Intel IDE or `mac-arm64` for a native Apple Silicon IDE.
+Apple Silicon validation is pending. Keep both the IDE and the helper on the
+same architecture. Verify the ZIP against the trusted checksum with
 `shasum -a 256 -c filename.zip.sha256` and retain the previous ZIP.
 Install from disk and restart IDEA. If the native helper is unsupported
 or fails, diagnostics may be unavailable. Disable the plugin in Settings,
 restart, uninstall it and reinstall the previous matching ZIP to recover.
+
+## 日本語で始める
+
+検証用の ZIP を使用する場合は Help → About で IDE の版と CPU を確認します。
+Intel 版には `mac-x86_64`、Apple Silicon ネイティブ版には `mac-arm64` を選びます。
+Apple Silicon での動作は検証中です。署名やチェックサムに問題がある場合は中止してください。
+
+1. Settings → Editor → Inspections で Security → Cookie attributes and policy を有効にします。
+2. プロジェクト配下で下記の合成例を試し、`samesite-none-insecure` が出たら末尾に `; Secure` を追加して再確認します。
+3. Tools → Review Cookie Inspector Findings で一覧を開き、ファイル名やルールで絞り込みます。変更後は再実行します。
+4. 信頼できる CLI の JSON レポートを開き、Tools → View Cookie Inspector Report を選びます。UNKNOWN は判定不能です。静的診断ではブラウザーが保存・送信したかは確認できません。
+
+問題があれば Settings → Plugins で無効化し、再起動後に削除してください。安全な旧版がある場合のみ同じ CPU 用の ZIP を再導入します。
+[不具合の報告](https://github.com/AkitoTsukahara/cookie-inspector/issues)には合成例を使い、[セキュリティ上の問題は非公開](../SECURITY.md)でご連絡ください。
 
 ## Use
 

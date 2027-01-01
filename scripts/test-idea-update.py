@@ -1,4 +1,4 @@
-"""Exercise trusted local ZIPs with the Intel Mac IDEA 261 inspection runner."""
+"""Exercise trusted local ZIPs with the macOS IDEA 263 inspection runner."""
 import json
 import os
 from pathlib import Path
@@ -9,11 +9,16 @@ import tempfile
 import zipfile
 from notices import sha
 
-idea, previous = (Path(p).resolve() for p in sys.argv[1:])
-candidate, = Path("target/candidates/ide").glob("*-mac-x86_64.zip")
+idea = Path(sys.argv[1]).resolve()
+previous = None if sys.argv[2] == "-" else Path(sys.argv[2]).resolve()
+archives = [Path(p).resolve() for p in sys.argv[3:]]
+if archives:
+    candidate, = archives
+else:
+    candidate, = Path("target/candidates/ide").glob("*-mac-x86_64.zip")
 assert sha(candidate.read_bytes()) == candidate.with_suffix(".zip.sha256").read_text().split()[0]
 info = json.loads((idea / "Resources/product-info.json").read_text())
-assert info["buildNumber"].startswith("261.")
+assert info["buildNumber"].startswith("263.")
 launch = info["launch"][0]
 with tempfile.TemporaryDirectory() as temp:
     base = Path(temp).resolve()
@@ -38,8 +43,14 @@ with tempfile.TemporaryDirectory() as temp:
                launch["mainClass"], "inspect", str(project), str(profile)]
     plugin = base / "plugins/cookie-inspector"
     disabled = base / "config/disabled_plugins.txt"
-    for step, archive in [("install",previous),("update",candidate),("restart",None),
-                          ("disable",None),("enable",None),("rollback",previous),("remove",None)]:
+    steps = [("install", previous or candidate)]
+    if previous:
+        steps.append(("update", candidate))
+    steps.extend([("restart", None), ("disable", None), ("enable", None)])
+    if previous:
+        steps.append(("rollback", previous))
+    steps.append(("remove", None))
+    for step, archive in steps:
         if archive or step == "remove":
             if plugin.exists():
                 shutil.rmtree(plugin)

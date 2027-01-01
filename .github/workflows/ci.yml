@@ -77,6 +77,12 @@ jobs:
         shell: bash
       - run: rustup component add rust-docs
       - run: python scripts/rehearse.py ide
+      - name: Check macOS Marketplace variants without signing
+        if: runner.os == 'macOS'
+        run: |
+          rustup target add x86_64-apple-darwin aarch64-apple-darwin
+          python3 scripts/marketplace-mac.py x86_64
+          python3 scripts/marketplace-mac.py arm64
       - run: python scripts/rehearse.py cli
   intellij:
     if: always()

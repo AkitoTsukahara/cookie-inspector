@@ -24,7 +24,7 @@ GitHub 配布物は公開無効時点のアーカイブを維持する。レジ�
 | Rust / check / cookie-inspector-{core,report,observe,engine,cli}-0.1.0.crate | #89 #90 #92 #97 #98。Linux x64 で 1.100.0 と stable、既定・serde、外部例・文書。Git 依存を旧 reader に切り替え、固定 manifest と lock を復元。cargo-deny と依存一覧 | [公開名・権限](CHANNELS.md) が未確定。まず core 単体、後続は依存取得後、公開用 lock と登録先からの解決を順に確認。未公開依存を patch したテストだけでは利用者の取得を保証できない |
 | CLI / ide-host / cookie-inspector-0.1.0-x86_64-apple-darwin.zip | #89 #90 #92 #98 #99。Intel macOS 15.8.5 の基準と CI の Linux x64・Windows x64・Mac arm64 は別物。各ホストで日英例と diff、終了値、302、自己署名拒否、入れ替え・復元。TLS・ネイティブ依存一覧 | Intel Mac 向けは今回の CI に同一 CPU がない。最終候補で Rust 未導入機、信頼済み TLS、署名・公証、実旧版復帰、依存の再配布条件を確認。ARM64 の実機は [#109](https://github.com/AkitoTsukahara/cookie-inspector/issues/109) |
 | npm / wasm / akito_tsukahara-cookie-inspector-wasm-0.1.0.tgz | #89 #90 #92 #98 #100。Node 24、Chromium 161、TypeScript 5.9.3。private tarball から診断、差分、Web 初期化、lock から再導入。Rust 依存一覧と検証用 npm audit | [初回の決定](NPM.md) に従い npm-public も同じ手順で検証。実際の登録と公開後の照合は #113 |
-| IDEA / ide-host / cookie-inspector-0.1.0-mac-x86_64.zip | #89 #90 #92 #98 #101。Intel macOS 15.8.5、IU-261.22158.277 で旧候補の Verifier、inspect、無効化・復元。CI は各ホストの ZIP、JAR ハッシュ、ヘルパー、エディタ、一覧を確認 | JAR の監査と署名、Marketplace 対象制御、最終 ZIP の Verifier、画面からの更新・撤去が必要。CPU 違いでは起動不可。Apple Silicon は #109 完了後に別途判定 |
+| IDEA / ide-host / cookie-inspector-0.1.0-mac-x86_64.zip | #89 #90 #92 #98 #101。Intel macOS 15.8.5、IU-261.22158.277 で旧候補の Verifier、inspect、無効化・復元。CI は各ホストの ZIP、JAR ハッシュ、ヘルパー、エディタ、一覧を確認 | 現行候補は [IDEA 2026.3 専用](marketplace/README.md)。#109 の Apple Silicon 検証と #114 の互換性確認を経て提出を判断する |
 
 共通の #88 #98 #103 と各経路の P0 を満たすまで配布しない。未監査の内包物に例外を設けない。P1 #91 #93〜#96 #102 の実装延期はなし。CDP は試作、ブラウザ未観測条件は UNKNOWN とする。検証範囲外の IDE・CPU・ブラウザは対応を表明せず、代替として検証済みのソース例を案内する。実機証拠が揃い次第、対象別に再審査する。
 

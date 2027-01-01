@@ -8,7 +8,7 @@
 
 - [#115 crates.io 登録と公開後の照合](https://github.com/AkitoTsukahara/cookie-inspector/issues/115) · [手順](CORE-PUBLISH.md)
 - [#113 npm 0.1.0 公開済み](https://github.com/AkitoTsukahara/cookie-inspector/issues/113)
-- [#114 Marketplace の掲載準備](https://github.com/AkitoTsukahara/cookie-inspector/issues/114) · [#109 別端末での確認](https://github.com/AkitoTsukahara/cookie-inspector/issues/109)
+- [#114 IDEA 2026.3 向け Marketplace 掲載準備](https://github.com/AkitoTsukahara/cookie-inspector/issues/114) · [#109 別端末での確認](https://github.com/AkitoTsukahara/cookie-inspector/issues/109)
 
 ## 第四段階　初回公開に向けた検証と配布判断
 

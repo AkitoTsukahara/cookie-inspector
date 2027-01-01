@@ -14,7 +14,7 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     intellijPlatform {
         val localIde = providers.gradleProperty("localIde").orNull
-        if (localIde == null) intellijIdea("2026.1") else local(localIde)
+        if (localIde == null) intellijIdea("2026.3.2") else local(localIde)
         testFramework(TestFrameworkType.Platform)
     }
 }
@@ -22,8 +22,8 @@ kotlin { jvmToolchain(21) }
 intellijPlatform {
     pluginConfiguration {
         ideaVersion {
-            sinceBuild = "261"
-            untilBuild = "261.*"
+            sinceBuild = "263"
+            untilBuild = "263.*"
         }
     }
 }
