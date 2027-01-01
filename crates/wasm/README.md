@@ -1,12 +1,28 @@
 # Cookie Inspector for JavaScript
 
-## Using a local package
+Inspect Set-Cookie metadata offline in Node.js or a browser. The WebAssembly
+module analyzes the fields you supply. It never reads the browser cookie jar.
+Use synthetic inputs for tests and keep raw fields out of logs.
+
+## Node.js 24 and TypeScript
 
 With Node.js 24, install the verified tarball with
 `npm install --ignore-scripts ./cookie-inspector-wasm-0.1.0.tgz`.
 In Node ESM use `import api from 'cookie-inspector-wasm'`. CommonJS uses
 `const api = require('cookie-inspector-wasm')`. Both initialize synchronously.
-Call `JSON.parse(api.inspect('sid=demo'))`. TypeScript declarations are included.
+TypeScript declarations are included.
+
+```js
+const { inspect } = require('cookie-inspector-wasm');
+const report = JSON.parse(inspect('sid=demo; SameSite=None'));
+console.log(report.findings.map(f => f.rule));
+```
+
+The result includes `samesite-none-insecure`. Add `; Secure` to the input
+and run it again to see that warning disappear. This static check cannot
+establish whether a browser stored or sent a cookie.
+
+## Browser modules
 
 For Web ESM, resolve the following module through your build tool or import map.
 Serve the asset exported as `cookie-inspector-wasm/web/wasm` beside the module
@@ -24,22 +40,18 @@ Node versions outside 24 and browsers other than tested Chromium are unverified.
 Keep the previous tarball and lockfile. Test upgrades in a clean install and
 restore both together on rollback. Never mix JS and Wasm from different builds.
 
-## Building from source
+## 日本語ガイド
 
-Build from the repository root with Rust stable and Node.js for the examples.
+Node.js 24 では上記の CommonJS または ESM の例を使用できます。型定義を同梱しています。
+入力は Set-Cookie のフィールド値を1行ずつ渡します。例の末尾に `; Secure` を追加すると
+`samesite-none-insecure` の警告が消えます。静的解析ではブラウザーへの保存や送信を確認できません。
+入力や例外の内容をログに残さないでください。
 
-```sh
-rustup target add wasm32-unknown-unknown
-scripts/install-wasm-bindgen.sh
-cargo build --locked -p cookie-inspector-wasm --target wasm32-unknown-unknown
-wasm-bindgen --target nodejs --out-dir target/js target/wasm32-unknown-unknown/debug/cookie_inspector_wasm.wasm
-```
+Web では ES モジュールと同じ場所に同じ版の `index_bg.wasm` を配置し、
+`application/wasm` で配信します。`await init()` の完了後に診断してください。
+検証対象は Chromium です。ブラウザーでの CommonJS、他のブラウザー、Node.js 24 以外は未検証です。
 
-```js
-const { inspect } = require('./target/js/cookie_inspector_wasm.js');
-const json = inspect('sid=demo; SameSite=None', 'https://example.org/');
-console.log(JSON.parse(json).findings.map(f => f.rule));
-```
+## API and input limits
 
 `inspect(fields, url?, policyToml?)` returns the same JSON string as the CLI.
 Supply one field per line. The optional URL declares response context without
@@ -49,8 +61,6 @@ one-based `line`. Rejected fields occupy null slots in `cookies`.
 For browser ESM builds use `--target web` and initialize the generated module
 before calling `inspect`. The binding neither reads cookies nor captures traffic.
 Callers own input strings and should avoid logging them. No npm package is required.
-
-Run `scripts/test-wasm.sh` to compare the generated Node binding with the CLI.
 
 Use `compare(before, after)` with two trusted CLI snapshot JSON strings.
 It returns the same JSON comparison as `cookie-inspector diff --format json`.
@@ -62,7 +72,7 @@ an exact Unix time in seconds (a JavaScript safe integer) and choose
 against a URL without asserting that a server sent it.
 
 ```js
-const { inspectWithOptions } = require('./target/js/cookie_inspector_wasm.js');
+const { inspectWithOptions } = require('cookie-inspector-wasm');
 const report = inspectWithOptions('sid=demo', 'https://example.org/', undefined, 0, 'static');
 ```
 
@@ -77,11 +87,12 @@ unknown. See [the CLI report guide](../cli/README.md#interpreting-time-and-evide
 for policy and migration details.
 
 Use `lifecycle(input)` with one [versioned flow](../../docs/LIFECYCLE.md).
-It accepts and returns JSON strings, just like the CLI.
+It accepts and returns JSON strings. Download the [sample flow](../../fixtures/lifecycle.json) to try it.
 
 ```js
-const { lifecycle } = require('./target/js/cookie_inspector_wasm.js');
-const input = require('node:fs').readFileSync('fixtures/lifecycle.json', 'utf8');
+const { lifecycle } = require('cookie-inspector-wasm');
+// Save the linked example as lifecycle.json first.
+const input = require('node:fs').readFileSync('lifecycle.json', 'utf8');
 const report = JSON.parse(lifecycle(input));
 console.log(report.records.map(record => record.kind));
 ```
@@ -91,3 +102,16 @@ numbers must also be nonnegative. Out-of-range numbers throw an error.
 Pass the original JSON text directly to `compare` or `lifecycle`. When
 building an object in JavaScript, check `Number.isSafeInteger` before
 serialization. Precision lost in an earlier conversion cannot be recovered.
+
+## Building from source
+
+Build from the repository root with Rust stable and Node.js.
+
+```sh
+rustup target add wasm32-unknown-unknown
+scripts/install-wasm-bindgen.sh
+cargo build --locked -p cookie-inspector-wasm --target wasm32-unknown-unknown
+wasm-bindgen --target nodejs --out-dir target/js target/wasm32-unknown-unknown/debug/cookie_inspector_wasm.wasm
+```
+
+Run `scripts/test-wasm.sh` to compare the generated Node binding with the CLI.

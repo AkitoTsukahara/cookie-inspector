@@ -46,7 +46,7 @@ cargo +nightly fuzz run set_cookie target/fuzz-corpus -- -runs=30000 -max_len=81
 1. 同一コミットで全ジョブを通し、配布名の利用可否、所有アカウントと公開権限、商標、依存物のライセンスと必要な帰属を確認する。MIT は自作部分に適用する。ロックファイルと配布物を照合し、Gradle ラッパー、Gson、TLS 実装、ルート証明書などの条件を含める。
 2. workspace の `publish = false` を維持し、core のみ crates-io に限定する。後続を選択した際はcore → report・observe → engine → CLI の依存順にパッケージを検証する。開発用の IDE ヘルパーは一般配布から除く。公開前に空の利用プロジェクトでサンプルを実行する。
 3. CLI は対象 OS・CPU ごとに Rust コアをリンクした release バイナリーを用意し、LICENSE、帰属表示、バージョン、チェックサムを添える。各対象機で標準入力、終了コード、TLS、リダイレクト抑止を再確認する。
-4. npm は Node とブラウザ向けの JS、型定義、コアを含む Wasm を同時に生成する。空のアプリから両形式を読み込み、公開範囲とファイル一覧を検証する。`scripts/package.json` は検証専用の private パッケージ。
+4. [npm の配布と復旧](NPM.md) は Node とブラウザ向けの JS、型定義、コアを含む Wasm を同時に生成する。空のアプリから両形式を読み込み、公開範囲とファイル一覧を検証する。`scripts/package.json` は検証専用の private パッケージ。
 5. JetBrains Marketplace では ID `dev.cookieinspector` と対応ビルド範囲を確認する。現状の ZIP はビルド機専用。初回は Intel Mac 専用 ZIP に限定する。署名、Plugin Verifier、実機でのロード・更新・障害時表示を対象ごとに確認する。
 6. リリースする場合は検証したコミットをタグ付けし、変更点、既知の制限、検証環境とハッシュを公開する。問題時は配布を停止し、必要に応じて該当版を撤回して修正版を別バージョンで提供する。
 
