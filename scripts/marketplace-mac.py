@@ -2,6 +2,7 @@
 import argparse
 import io
 import json
+import os
 import platform
 import subprocess
 import tempfile
@@ -52,8 +53,15 @@ def build(version, arch, target):
     old = f"native/mac-{host}/{HELPER}"
     require([n for n in plugin if n.startswith("native/")] == [old], "Unexpected native files")
     del plugin[old]
+    env = os.environ.copy()
+    # Cargo gives encoded flags precedence over RUSTFLAGS.
+    flags = env.get("CARGO_ENCODED_RUSTFLAGS")
+    if flags is None:
+        flags = "\x1f".join(env.get("RUSTFLAGS", "").split())
+    remap = f"--remap-path-prefix={Path.home()}=/build"
+    env["CARGO_ENCODED_RUSTFLAGS"] = "\x1f".join(filter(None, (flags, remap)))
     subprocess.run(["cargo", "build", "--release", "--locked", "--target", target,
-                    "--bin", HELPER], check=True)
+                    "--bin", HELPER], check=True, env=env)
     plugin[f"native/mac-{ARCHES[arch]}/{HELPER}"] = Path("target", target, "release", HELPER).read_bytes()
     xml = ET.fromstring(plugin[XML])
     require(xml.findtext("version") == version, "Stale Gradle archive")
@@ -103,6 +111,7 @@ def check(files, version, arch, target, *, exercise=False):
     resource = f"native/mac-{ARCHES[arch]}/{HELPER}"
     require([n for n in plugin if n.startswith("native/")] == [resource], "Incorrect native path")
     data = plugin[resource]
+    require(b"/Users/" not in data and b"/home/" not in data, "Local home path in helper")
     with tempfile.TemporaryDirectory() as folder:
         binary = Path(folder, HELPER)
         binary.write_bytes(data)

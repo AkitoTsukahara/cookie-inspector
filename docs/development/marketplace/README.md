@@ -22,6 +22,14 @@ python3 scripts/marketplace-mac.py x86_64
 python3 scripts/marketplace-mac.py arm64
 ```
 
+ビルド時に Rust のホームディレクトリ由来のパスを `/build` に置き換える。ヘルパー内にホームディレクトリのパスが残る ZIP は検査で拒否する。検証用 CLI も同じ設定で作成し、配布前に展開した両方のバイナリを検査する。
+
+```sh
+RUSTFLAGS="--remap-path-prefix=$HOME=/build" cargo +stable build --release --locked --target aarch64-apple-darwin --bin cookie-inspector
+```
+
+Apple Silicon の再署名済み候補と照合値は [検証用プレリリース](https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/idea-0.1.0-apple-silicon-test.1) と [#109](https://github.com/AkitoTsukahara/cookie-inspector/issues/109) で管理する。受領側は IDE 導入前に #114 の保留状況を確認する。
+
 1. target/marketplace/unsigned に生成した各 ZIP のヘルパー、バイナリ形式、ライセンス、依存一覧、ID、版、対応 IDE、ファイル名とハッシュを確認する。クロスビルドでは他 CPU の実行試験はできない。
 2. 所有者が承認した Cookie Inspector 専用の鍵で [JetBrains ZIP Signer](https://plugins.jetbrains.com/docs/intellij/plugin-signing.html) をローカル実行する。鍵は CI、リポジトリ、配布 ZIP に置かない。署名後の ZIP は再圧縮しない。自己署名証明書による ZIP の署名と Apple の Developer ID 署名や公証は別物。
 3. 以下の環境変数はファイルのパスを示す。公開証明書の SHA-256 フィンガープリントを #114 の記録と別途照合する。検証対象は署名済みの同一ファイル。検証用の IDE は合成プロジェクト専用のプロファイルで起動し、終了を確認する。
@@ -45,7 +53,7 @@ Verifier は終了コードに加え verification-verdict.txt と dependencies.t
 
 ## 2026.3.2 検証記録（2027-01-01 UTC）
 
-[7608f93](https://github.com/AkitoTsukahara/cookie-inspector/commit/7608f9376f71130114fcd890f6ba6b9afb940a47) の構成。macOS 15.8.5 Intel、IU-263.9005.84、JBR 25.0.5.1。以下の ZIP は手元での検証用。ビルド番号の上下限は 263 と 263.*。署名済み ZIP と署名前の全エントリーを照合し、CPU の取り違えも拒否することを確認した。
+[7608f93](https://github.com/AkitoTsukahara/cookie-inspector/commit/7608f9376f71130114fcd890f6ba6b9afb940a47) の構成。macOS 15.8.5 Intel、IU-263.9005.84、JBR 25.0.5.1。以下の ZIP は当初のローカル試験用で、ビルド環境のパスを含むため配布禁止。ビルド番号の上下限は 263 と 263.*。署名済み ZIP と署名前の全エントリーを照合し、CPU の取り違えも拒否することを確認した。
 
 | ZIP | SHA-256 |
 | --- | --- |
