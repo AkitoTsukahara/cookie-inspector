@@ -42,3 +42,18 @@ Verifier は終了コードに加え verification-verdict.txt と dependencies.t
 - 既存ベンダーへのアクセス、公開対象、[初回申請の入力項目](https://plugins.jetbrains.com/docs/marketplace/uploading-a-new-plugin.html)、利用条件を本人が最終確認する。署名済みの検証済み ZIP のみ提出。受理、互換性レポート、掲載承認、実際の配信は別々に確認する。
 - 掲載後は両 CPU で検索・インストール・再起動・診断を確認する。対象外のホストに配信されないことを確認する。初回の自動更新は次版で確認。確認完了後に利用者向けの導線を追加する。
 - 障害時は問題がある更新の配布停止を所有者が判断し、影響範囲を通知する。利用者は無効化、再起動、削除の順で復旧する。安全な同一 CPU 用の旧版がある場合だけ再導入する。修正版は新しい版番号で両 CPU を再検証する。
+
+## 2026.3.2 検証記録（2027-01-01 UTC）
+
+[7608f93](https://github.com/AkitoTsukahara/cookie-inspector/commit/7608f9376f71130114fcd890f6ba6b9afb940a47) の構成。macOS 15.8.5 Intel、IU-263.9005.84、JBR 25.0.5.1。以下の ZIP は手元での検証用。ビルド番号の上下限は 263 と 263.*。署名済み ZIP と署名前の全エントリーを照合し、CPU の取り違えも拒否することを確認した。
+
+| ZIP | SHA-256 |
+| --- | --- |
+| cookie-inspector-0.1.0-mac-x86_64.zip | `33e787aa71efe761a9bcf7c04c8fdc321de1954257106ff2514f1908d6c1bead` |
+| cookie-inspector-0.1.0-mac-arm64.zip | `280b32572769b99a56c94a7d13703bf08aa9b9c2058b52a246bb649acb7104cc` |
+
+- JetBrains Marketplace ZIP Signer 0.1.45 で両方を署名・検証。公開証明書 SHA-256 は `E3:92:1C:9C:20:6D:1F:5D:E8:BC:61:5B:33:C6:AD:72:E6:BB:85:73:CC:22:83:F9:6C:85:D4:5F:5D:65:4B:A2`。有効期限は 2028-01-01 UTC。
+- **申請保留**。Plugin Verifier 1.411 のオフライン検査で両方とも `2 missing mandatory dependencies`。対象は `com.intellij.modules.os.mac` と CPU 別の `com.intellij.modules.arch.x86_64` または `com.intellij.modules.arch.arm64`。IDEA の読み込み、Marketplace サーバー側の判定、Apple Silicon での動作は別の検査として扱う。対象指定を外して配布しない。
+- Intel の実 IDE で、検証専用の起動処理から合成プロジェクトに対し本体のアクションを実行した。次の画像は実際のダイアログの内容。検証用コードは ZIP に同梱していない。設定画面からの手動導入や Marketplace の更新確認は含まない。
+
+[プロジェクトの指摘一覧](findings.png) · [CLI レポートの表示](report.png) · [非対応レポートの案内](unknown.png)
