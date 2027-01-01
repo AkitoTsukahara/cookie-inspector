@@ -6,6 +6,8 @@
 
 Rust stable（1.100 以上）、C コンパイラ、CMake を用意し、リポジトリのルートから次の例を実行します。POSIX シェルを使い、合成した応答だけを扱います。
 
+Apple Silicon では、下記のコマンドでソースから CLI をインストールしてください。検証キットの単体 CLI は macOS に起動を拒否されることがあります。保護設定は変更しないでください。IntelliJ IDEA プラグインには専用ヘルパーが同梱されており、単体 CLI の導入は不要です。
+
 ```sh
 cargo install --locked --path crates/cli
 mkdir cookie-demo && cd cookie-demo

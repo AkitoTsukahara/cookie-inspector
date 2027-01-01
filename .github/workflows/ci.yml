@@ -84,6 +84,14 @@ jobs:
           python3 scripts/marketplace-mac.py x86_64
           python3 scripts/marketplace-mac.py arm64
           python3 scripts/test-marketplace-mac.py
+      - name: Rehearse ARM64 CLI packaging without signing credentials
+        if: runner.os == 'macOS'
+        run: |
+          python3 scripts/prepare-macos-cli.py
+          if python3 scripts/check-macos-cli.py target/cli-arm64-*/cookie-inspector --team TESTTEAM01 --before-notarization 2>target/cli-rejection.log; then
+            exit 1
+          fi
+          grep -F 'Expected a valid Developer ID Application signature' target/cli-rejection.log
       - run: python scripts/rehearse.py cli
   intellij:
     if: always()
