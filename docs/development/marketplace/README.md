@@ -28,7 +28,7 @@ python3 scripts/marketplace-mac.py arm64
 RUSTFLAGS="--remap-path-prefix=$HOME=/build" cargo +stable build --release --locked --target aarch64-apple-darwin --bin cookie-inspector
 ```
 
-Apple Silicon の再署名済み候補と照合値は [検証用プレリリース](https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/idea-0.1.0-apple-silicon-test.1) と [#109](https://github.com/AkitoTsukahara/cookie-inspector/issues/109) で管理する。受領側は IDE 導入前に #114 の保留状況を確認する。
+Apple Silicon の再署名済み候補と照合値は [検証用プレリリース](https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/idea-0.1.0-apple-silicon-test.1) と [#109](https://github.com/AkitoTsukahara/cookie-inspector/issues/109) で管理する。受領側は IDE 導入前に #109 の最新手順と照合値を確認する。
 
 1. target/marketplace/unsigned に生成した各 ZIP のヘルパー、バイナリ形式、ライセンス、依存一覧、ID、版、対応 IDE、ファイル名とハッシュを確認する。クロスビルドでは他 CPU の実行試験はできない。
 2. 所有者が承認した Cookie Inspector 専用の鍵で [JetBrains ZIP Signer](https://plugins.jetbrains.com/docs/intellij/plugin-signing.html) をローカル実行する。鍵は CI、リポジトリ、配布 ZIP に置かない。署名後の ZIP は再圧縮しない。自己署名証明書による ZIP の署名と Apple の Developer ID 署名や公証は別物。
@@ -38,11 +38,19 @@ Apple Silicon の再署名済み候補と照合値は [検証用プレリリー�
 openssl x509 -in "$CERT" -noout -fingerprint -sha256
 java -jar "$SIGNER" verify -in "$ZIP" -cert "$CERT"
 shasum -a 256 "$ZIP"
-python3 scripts/marketplace-mac.py "$ARCH" --check "$ZIP"
-java -jar "$VERIFIER" check-plugin "$ZIP" "$IDEA_HOME" -offline
+python3 scripts/marketplace-mac.py "$ARCH" --check "$ZIP" --verify "$IDEA_HOME" "$VERIFIER" "$REPORTS"
 ```
 
-Verifier は終了コードに加え verification-verdict.txt と dependencies.txt を確認する。未解決の依存を除外して成功扱いにしない。署名、誤配布防止、Verifier、実機のいずれかに問題が残る場合は提出を保留する。
+ARCH は `arm64` または `x86_64`。IDEA_HOME は対象 CPU 用の IntelliJ IDEA 2026.3 の `Contents`、VERIFIER は Plugin Verifier CLI 1.411 の all.jar、REPORTS は検査ごとに新しいディレクトリを指定する。macOS 上で JDK 21 を使用。別 CPU の IDE も静的検査できるが、その CPU での実行確認は別途必要。
+
+### OS・CPU と API 互換性の判定
+
+通常の check-plugin は Marketplace が配布先の選択に使う OS・CPU 指定もインストール可能な依存として探す。このため対象の IDE でも `2 missing mandatory dependencies` となった。次の両方を必須とする。
+
+1. ZIP 内の plugin.xml の必須指定、IDE の製品・ビルド・OS・CPU、IDE ランチャーと同梱ヘルパーの Mach-O、依存一覧のターゲットを照合する。指定の欠落、任意化、CPU の取り違えはここで失敗する。
+2. 同じ ZIP に対して [JetBrains の公式オプション](https://github.com/JetBrains/intellij-plugin-verifier/blob/master/CHANGELOG.md) `-ignore-os-arch` を使用し、隔離したキャッシュでオフライン検査する。通常の依存と API の検査は維持する。終了コードが 0 でも、対象のビルド・ID・版に対応する唯一の verification-verdict.txt が `Compatible` でない場合や、dependencies.txt に直接依存の失敗が残る場合は拒否する。
+
+署名・実機動作・Marketplace 審査の代わりにはならない。配布用 ZIP の指定を外したり、代替の依存プラグインを加えたりしない。
 
 ## 申請・復旧
 
@@ -61,7 +69,18 @@ Verifier は終了コードに加え verification-verdict.txt と dependencies.t
 | cookie-inspector-0.1.0-mac-arm64.zip | `280b32572769b99a56c94a7d13703bf08aa9b9c2058b52a246bb649acb7104cc` |
 
 - JetBrains Marketplace ZIP Signer 0.1.45 で両方を署名・検証。公開証明書 SHA-256 は `E3:92:1C:9C:20:6D:1F:5D:E8:BC:61:5B:33:C6:AD:72:E6:BB:85:73:CC:22:83:F9:6C:85:D4:5F:5D:65:4B:A2`。有効期限は 2028-01-01 UTC。
-- **申請保留**。Plugin Verifier 1.411 のオフライン検査で両方とも `2 missing mandatory dependencies`。対象は `com.intellij.modules.os.mac` と CPU 別の `com.intellij.modules.arch.x86_64` または `com.intellij.modules.arch.arm64`。IDEA の読み込み、Marketplace サーバー側の判定、Apple Silicon での動作は別の検査として扱う。対象指定を外して配布しない。
+- 初回の検査記録（再検査結果は下記）。Plugin Verifier 1.411 のオフライン検査で両方とも `2 missing mandatory dependencies`。対象は `com.intellij.modules.os.mac` と CPU 別の `com.intellij.modules.arch.x86_64` または `com.intellij.modules.arch.arm64`。IDEA の読み込み、Marketplace サーバー側の判定、Apple Silicon での動作は別の検査として扱う。対象指定を外して配布しない。
 - Intel の実 IDE で、検証専用の起動処理から合成プロジェクトに対し本体のアクションを実行した。次の画像は実際のダイアログの内容。検証用コードは ZIP に同梱していない。設定画面からの手動導入や Marketplace の更新確認は含まない。
 
 [プロジェクトの指摘一覧](findings.png) · [CLI レポートの表示](report.png) · [非対応レポートの案内](unknown.png)
+
+## 署名済み候補の再検査（#114）
+
+Plugin Verifier 1.411 と上記の配布先照合を実施。対象の IDE はどちらも macOS 版。ARM64 は [test.1](https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/idea-0.1.0-apple-silicon-test.1) から取得した ZIP、Intel はローカルパス対策後に再ビルド・再署名した ZIP。公開済みキットの差し替えはない。
+
+| CPU | IDEA | 署名済みプラグイン ZIP の SHA-256 | 静的判定 |
+| --- | --- | --- | --- |
+| ARM64 | 2026.3.1 IU-263.8311.190 | `9cd9dcbaa00df7941819d64362d7a14022a19219ee5f0bf5159ee43c4c3b9711` | Compatible |
+| Intel | 2026.3.2 IU-263.9005.84 | `e1ff6faf56c769094621e87bad0d29703334b70cf0b69298f59719d148a08640` | Compatible |
+
+Apple Silicon 版 IDE は JetBrains 配布の DMG の SHA-256 を確認し、Intel Mac に読み取り専用でマウントして検査した。Apple Silicon 実機での起動と動作は #109 で確認する。異なる CPU の IDEA を指定した場合は Verifier 起動前に拒否した。

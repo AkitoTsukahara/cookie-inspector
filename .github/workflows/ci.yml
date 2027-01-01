@@ -83,6 +83,7 @@ jobs:
           rustup target add x86_64-apple-darwin aarch64-apple-darwin
           python3 scripts/marketplace-mac.py x86_64
           python3 scripts/marketplace-mac.py arm64
+          python3 scripts/test-marketplace-mac.py
       - run: python scripts/rehearse.py cli
   intellij:
     if: always()
