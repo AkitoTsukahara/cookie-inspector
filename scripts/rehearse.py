@@ -17,6 +17,7 @@ COMMANDS = {
     "core": [sys.executable, "scripts/test-core-package.py"],
     "crates": [sys.executable, "scripts/test-crates.py"],
     "npm": ["scripts/test-consumers.sh"],
+    "npm-public": ["scripts/test-consumers.sh", "npm-public"],
     "cli": [sys.executable, "scripts/test-cli-install.py"],
     "ide": [sys.executable, "scripts/check-plugin.py"],
 }
@@ -70,11 +71,11 @@ def record(channel, folder, revision):
     tools = {"rust": output("rustc", "--version"), "cargo": output("cargo", "--version"),
              "python": platform.python_version()}
     target = host()
-    if channel == "npm":
+    if channel in ("npm", "npm-public"):
         target = "wasm32-unknown-unknown"
         for name in ("node", "npm", "wasm-bindgen"):
             tools[name] = output(name, "--version")
-        archives = [f"cookie-inspector-wasm-{version}.tgz"]
+        archives = [f"akito_tsukahara-cookie-inspector-wasm-{version}.tgz"]
     elif channel in ("core", "crates"):
         tools["minimum"] = output("rustc", "+1.100.0", "--version")
         crates = ("core",) if channel == "core" else ("core", "report", "observe", "engine", "cli")
@@ -103,7 +104,7 @@ def record(channel, folder, revision):
                    system=platform.system(), release=platform.release(), host=host(), tools=tools,
                    cargo_lock=sha(Path("Cargo.lock").read_bytes()), unsigned=True,
                    sha256=expected, contents={a: members(folder / a) for a in archives})
-    if channel == "npm":
+    if channel in ("npm", "npm-public"):
         archive = archives[0]
         expected_files = {"package/" + name for name in (
             "package.json", "LICENSE", "README.md", "DEPENDENCIES.json", "THIRD_PARTY.md",
@@ -114,6 +115,15 @@ def record(channel, folder, revision):
             if (not all(item.isfile() for item in package) or
                     sorted(package.getnames()) != sorted(expected_files)):
                 raise ValueError("Review npm tarball contents")
+            manifest = json.loads(Path("crates/wasm/package.json").read_text())
+            if channel == "npm-public":
+                del manifest["private"]
+                manifest["publishConfig"] = dict(registry="https://registry.npmjs.org/",
+                                                 access="public", tag="latest")
+            if json.load(package.extractfile("package/package.json")) != manifest:
+                raise ValueError("Unexpected npm package metadata")
+            receipt["package"] = manifest["name"]
+            receipt["private"] = manifest.get("private", False)
         digest = hashlib.sha512((folder / archive).read_bytes()).digest()
         receipt["integrity"] = "sha512-" + base64.b64encode(digest).decode("ascii")
     verify(folder, expected)

@@ -14,6 +14,18 @@ python3 scripts/rehearse.py npm
 - target/candidates/npm.json の commit、ツールの版、同梱一覧、SHA-256、SHA-512 integrity を照合する。README のリンクは作成元コミットに固定されるため、別コミットの値を転用しない。
 - DEPENDENCIES.json、LICENSES.txt、Rust の COPYRIGHT-library.html、PSL の出典・MPL-2.0 を確認する。JS、型、Wasm は同時に生成し、検証後に個別差し替えや再 pack をしない。
 
+## 初回登録前の確認
+
+#113 の対象は `@akito_tsukahara/cookie-inspector-wasm@0.1.0`、public、latest。公開と復旧は akito_tsukahara 本人のみ。初回は[本人の 2 段階認証](https://docs.npmjs.com/requiring-2fa-for-package-publishing-and-settings-modification/)でローカルから実施する。[npm の来歴証明](https://docs.npmjs.com/generating-provenance-statements/)は付かない。コミットとハッシュの記録は署名の代わりにはならない。
+
+```sh
+python3 scripts/rehearse.py npm-public
+archive=target/candidates/npm-public/akito_tsukahara-cookie-inspector-wasm-0.1.0.tgz
+npm publish --dry-run --ignore-scripts --access public --tag latest --registry=https://registry.npmjs.org/ "./$archive"
+```
+
+npm-public は一時ディレクトリ内でのみ private を外し、レジストリ、公開範囲とタグを設定する。CI は生成と検査まで。公開前に target/candidates/npm-public.json と #113 の記録を照合し、npm whoami で本人を確認する。本人が登録を判断した場合に限り、同一の tgz で上記の --dry-run を外して手元で実行する。認証コードを引数、ログや Issue に含めない。
+
 ## 公開後の照合
 
 1. 公開レジストリで版指定と名前だけの両方を確認する。公開者、所有者、公開範囲、latest、dist.integrity、来歴証明の有無を判断記録と照合する。反映待ちの 404 やタイムアウトでは再公開しない。
