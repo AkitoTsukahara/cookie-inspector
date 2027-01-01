@@ -22,7 +22,7 @@ h1{font-size:clamp(35px,4.55vw,60px);line-height:1.27;letter-spacing:-.055em;whi
 :lang(en) h1{font-size:clamp(39px,4.55vw,60px);line-height:1.07}
 p{color:var(--muted);max-width:810px;overflow-wrap:anywhere}
 .hero p{max-width:495px;font-size:17px}
-.actions{gap:14px;margin-top:28px}
+.actions{flex-wrap:wrap;gap:14px;margin-top:28px}
 .primary{background:#ff8447;box-shadow:0 3px var(--ink)}
 .primary:hover{background:#ffad69;color:#241d15}
 .secondary:hover,.repo:hover{background:white}

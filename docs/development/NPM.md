@@ -1,5 +1,11 @@
 # npm 配布と復旧（#113）
 
+## 初回公開の結果
+
+2027-01-01 UTC に [0.1.0](https://www.npmjs.com/package/@akito_tsukahara/cookie-inspector-wasm) の一般公開を確認した。公開者・単独所有者は akito_tsukahara、latest は 0.1.0。来歴証明なし。#113 の公開前候補（2853967）と再取得した tgz はバイト単位で一致。版指定と名前指定を独立した空のキャッシュで検証し、Node.js 24、TypeScript、Chromium で動作を確認した。
+
+初回は 0.0.0-stage、次に版指定と latest、最後に名前指定と tgz の順で反映された。一時的な 404 で再登録しない。以下は初回の手順の記録。0.1.0 は再公開せず、次回は対象版と公開条件を改めて確認する。
+
 ## 配布物を検証する
 
 Node.js 24、Rust stable（wasm32-unknown-unknown と rust-docs）、Cargo.lock と同じ版の wasm-bindgen CLI、検証用の TypeScript と Chromium を用意する。[リリース演習](RELEASE.md) に従い、過去の候補がないクリーンな作業ツリーで実行する。

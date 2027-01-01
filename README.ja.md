@@ -1,10 +1,12 @@
 # Cookie Inspector
 
-HTTP の `Set-Cookie` を解析する Rust ライブラリです。属性の指定漏れを見つけ、用途ごとのポリシーを検査し、リリース前後で Cookie の変化を比較できます。
+HTTP の `Set-Cookie` を Rust、JavaScript、TypeScript で解析できるライブラリです。属性の指定漏れを見つけ、用途ごとのポリシーを検査し、リリース前後で Cookie の変化を比較できます。
 
-[crates.io](https://crates.io/crates/cookie-inspector-core/0.1.0) · [docs.rs](https://docs.rs/cookie-inspector-core/0.1.0/cookie_inspector_core/) · [GitHub 配布物](https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/v0.1.0) · [操作できるガイド](https://akitotsukahara.github.io/cookie-inspector/?lang=ja) · [English](README.md) · [コアの使用例](crates/core/README.md) · [CLI で試す](QUICKSTART.ja.md)
+[crates.io](https://crates.io/crates/cookie-inspector-core/0.1.0) · [npm](https://www.npmjs.com/package/@akito_tsukahara/cookie-inspector-wasm) · [docs.rs](https://docs.rs/cookie-inspector-core/0.1.0/cookie_inspector_core/) · [GitHub 配布物](https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/v0.1.0) · [操作できるガイド](https://akitotsukahara.github.io/cookie-inspector/?lang=ja) · [English](README.md) · [コアの使用例](crates/core/README.md) · [CLI で試す](QUICKSTART.ja.md)
 
-## インストール
+[Rust](#rust) · [JavaScript / TypeScript](#javascript-and-typescript)
+
+## Rust
 
 `cookie-inspector-core` はオフラインで動作し、**既定では外部依存がありません**。Cookie の値は保持せず、値の長さなどのメタデータを扱います。メタデータをシリアライズする場合は `serde` 機能を有効にします。
 
@@ -21,7 +23,7 @@ cargo add cookie-inspector-core@0.1.0
 cookie-inspector-core = "0.1.0"
 ```
 
-## Secure の指定漏れを見つける
+### Secure の指定漏れを見つける
 
 次のコードを `src/main.rs` に保存し、`cargo run` を実行します。`Set-Cookie:` を除いたフィールドを1行ずつ渡してください。Expires の日付に含まれるカンマでは分割しません。
 
@@ -42,6 +44,29 @@ fn main() {
 
 `samesite-none-insecure` と表示されます。サイト間で送信する設計なら、HTTPS を使い、末尾に `; Secure` を追加して再実行してください。この例では該当ルールだけを表示するため、修正後は何も出力されません。
 
+## JavaScript and TypeScript
+
+Node.js 24 でインストールします。型定義と WebAssembly を同梱しているため、Rust のインストールは不要です。
+
+```sh
+npm install @akito_tsukahara/cookie-inspector-wasm@0.1.0
+```
+
+次の例を `check.mjs` に保存し、`node check.mjs` を実行します。
+
+```js
+import api from '@akito_tsukahara/cookie-inspector-wasm';
+
+const report = JSON.parse(api.inspect('sid=demo; SameSite=None'));
+for (const finding of report.findings) {
+  if (finding.rule === 'samesite-none-insecure') {
+    console.log(finding.rule);
+  }
+}
+```
+
+出力は `samesite-none-insecure` です。末尾に `; Secure` を追加すると、この警告が消えます。ブラウザーでは `/web` から読み込み、`await init()` 後に診断します。[CommonJS とブラウザーの導入手順](crates/wasm/README.md)
+
 ## 目的別の使い方
 
 | 目的 | 使用例 |
@@ -59,11 +84,11 @@ fn main() {
 
 **Git タグから移行するには？** `Cargo.toml` の `git` と `tag` を含む依存指定を上のバージョン指定に置き換え、`cargo check` を実行します。複数の依存元でコアの型を共有する場合は、取得元も揃えてください。
 
-**質問や不具合はどこへ送ればよいですか？** Rust の版と合成した再現例を添えて [Issue](https://github.com/AkitoTsukahara/cookie-inspector/issues/new) を作成してください。セキュリティ上の懸念は非公開で報告してください。
+**質問や不具合はどこへ送ればよいですか？** Rust、Node.js またはブラウザーの版と合成した再現例を添えて [Issue](https://github.com/AkitoTsukahara/cookie-inspector/issues/new) を作成してください。セキュリティ上の懸念は非公開で報告してください。
 
 ## ほかの使い方
 
-v0.1.0 の配布物は Rust コア単体です。以下はソースからビルドできる関連ツールの案内です。
+CLI と IDE プラグインはソースからビルドできます。
 
 [CLI と CI](crates/cli/README.md) · [診断の読み方](docs/DIAGNOSTICS.md) · [ルール一覧](docs/RULES.md) · [レポート](crates/report/README.md) · [JavaScript と WebAssembly](crates/wasm/README.md) · [IntelliJ IDEA](ide/README.md)
 

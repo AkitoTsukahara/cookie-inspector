@@ -72,6 +72,12 @@ import re, sys
 Path("example.cjs").write_text(re.search(r'```js\n(.*?)```', Path(sys.argv[1]).read_text(), re.S)[1])
 END
 node example.cjs
+python3 - "$root/README.md" <<'END'
+from pathlib import Path
+import re, sys
+Path("check.mjs").write_text(re.search(r'```js\n(.*?)```', Path(sys.argv[1]).read_text(), re.S)[1])
+END
+test "$(node check.mjs)" = "samesite-none-insecure"
 cp ../src/fixtures/lifecycle.json .
 node <<'JS'
 const assert = require('node:assert/strict');
