@@ -1,6 +1,6 @@
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
 plugins {
-    kotlin("jvm") version "2.3.0"
+    kotlin("jvm") version "2.5.0"
     id("org.jetbrains.intellij.platform") version "2.20.1"
 }
 group = "dev.cookieinspector"
@@ -10,7 +10,7 @@ repositories {
     intellijPlatform { defaultRepositories() }
 }
 dependencies {
-    implementation("com.google.code.gson:gson:2.13.2")
+    implementation("com.google.code.gson:gson:2.15.0")
     testImplementation("junit:junit:4.13.2")
     intellijPlatform {
         val localIde = providers.gradleProperty("localIde").orNull
