@@ -423,7 +423,11 @@ fn opt_in_gates_and_exit_codes() {
         missing,
         1,
     );
-    run(&["inspect", "--fail-on-policy"], missing, 2);
+    // Argument validation may exit before reading stdin. Keep valid input
+    // available without racing a write to an already closed pipe.
+    let response = file("response.txt");
+    fs::write(&response, missing).unwrap();
+    run(&["inspect", &response, "--fail-on-policy"], "", 2);
     run(&["diff", &good, &policy, new], "", 2);
     fs::write(&policy,format!("{declaration}\n[[suppress]]\nrule='secure-missing'\ncookie='sid'\nreason='fixture-secret'\n[[suppress]]\nrule='policy-secure'\ncookie='sid'\nreason='fixture-secret'")).unwrap();
     let suppressed = run(
