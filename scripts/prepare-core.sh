@@ -18,5 +18,7 @@ for file in "$name-$version.crate" "$name-$version.zip" SHA256SUMS; do
 done
 cargo +stable fetch --locked
 python3 scripts/rehearse.py core
-cargo +stable publish --dry-run --locked --registry crates-io -p "$name"
-python3 scripts/check-core-release.py "$assets" --dry-run-archive "target/package/$name-$version.crate"
+# Never read cargo package's output as evidence of cargo publish's output.
+stage=$(mktemp -d "$PWD/target/publish-dry-run.XXXXXXXX")
+cargo +stable publish --dry-run --locked --registry crates-io -p "$name" --target-dir "$stage"
+python3 scripts/check-core-release.py "$assets" --dry-run-dir "$stage"
