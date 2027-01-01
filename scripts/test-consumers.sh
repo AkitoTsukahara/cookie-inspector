@@ -58,6 +58,21 @@ import re, sys
 Path("example.cjs").write_text(re.search(r'```js\n(.*?)```', Path(sys.argv[1]).read_text(), re.S)[1])
 END
 node example.cjs
+cp ../src/fixtures/lifecycle.json .
+node <<'JS'
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const {execFileSync} = require('node:child_process');
+const guide = fs.readFileSync('node_modules/cookie-inspector-wasm/README.md', 'utf8');
+const examples = Array.from(guide.matchAll(/^```js\n([\s\S]*?)^```/gm), m => m[1])
+  .filter(code => code.includes("require('cookie-inspector-wasm')"));
+assert.equal(examples.length, 3);
+const run = code => execFileSync(process.execPath, ['-e', code], {encoding:'utf8'});
+assert.match(run(examples[0]), /samesite-none-insecure/);
+assert.doesNotMatch(run(examples[0].replace('SameSite=None', 'SameSite=None; Secure')), /samesite-none-insecure/);
+run(examples[1]);
+run(examples[2]);
+JS
 npm ci --offline --ignore-scripts --no-audit --no-fund
 node example.cjs
 node --input-type=module <<'JS'
