@@ -4,9 +4,11 @@
 
 [v0.1.0](https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/v0.1.0) は Rust コア単体を GitHub と [crates.io](https://crates.io/crates/cookie-inspector-core/0.1.0) で配布中。[公開後の照合記録](CORE-PUBLISH.md) を参照。Cargo workspace をバージョンの基準とし、Gradle と [npm の配布版](NPM.md)も同じ版にする。スキーマ番号と利用者のポリシー版は別に管理する。
 
+Marketplace 申請用の macOS 版は [専用の作成・照合手順](marketplace/README.md) を使用する。通常の演習 ZIP と申請候補を区別する。
+
 ## 再現手順
 
-リポジトリのルートで Rust stable、JDK 21、Node.js 24を用いる。CLI は C ツールチェーン、IDE は Gradle ラッパーと IDEA 2026.1 を利用する。[Wasm ガイド](../../crates/wasm/README.md) のターゲットと CLI を事前に用意する。
+リポジトリのルートで Rust stable、JDK 21、Node.js 24を用いる。CLI は C ツールチェーン、IDE は Gradle ラッパーと IDEA 2026.3.2 を利用する。[Wasm ガイド](../../crates/wasm/README.md) のターゲットと CLI を事前に用意する。
 
 ```sh
 cargo fmt --all -- --check
@@ -81,7 +83,7 @@ python3 scripts/check-plugin.py
 | Rust、Intel Mac stable 1.101、1.100 は全ターゲットの型検査 | test-rust-api.sh で固定版と候補の外部プロジェクト、観測、診断、比較、終了判定、複数応答を確認。[enum の移行](RUST_API.md) が必要 | crate 名、公開範囲、依存順、パッケージ内のライセンスと来歴を確認。問題版を yank し Git 固定例を戻す |
 | CLI、Intel Mac でソースから導入。CI は Linux、Windows、macOS のホスト | test-cli-install.py で日英の導入例、違反と解消、新規違反、設定、複数応答を確認。読み手を先に更新し空の Domain を含む保存形式 v2 に対応 | 署名済みバイナリーと帰属、各環境の TLS と導入を確認。配布を止め旧版と v1 のバックアップへ戻す |
 | npm、Node 24.2、TypeScript 5.9.3、Chromium 161 | test-consumers.sh で一時 tarball を導入。Node と Web の初期化方法を分け、表示 schema 1 の追加項目を許容する | 公開名、provenance、同梱物、対象 Node 下限、Firefox と WebKit での配布物読み込みを確認。問題版を deprecated にし dist-tag を戻す |
-| IDE、Intel Mac IDEA 2026.1、JDK 21 でビルド | 同じホスト用 ZIP を交換しヘルパーと旧プロトコルの互換性を確認。[実測](../research/11-release-checks.md) を参照 | Marketplace ID、署名、全対象の Verifier と実機更新を確認。配布を停止し直前の対応 ZIP を再導入する |
+| IDE、Intel Mac IDEA 2026.3、JDK 21 でビルド | 同じホスト用 ZIP を交換しヘルパーと旧プロトコルの互換性を確認。[実測](../research/11-release-checks.md) を参照 | Marketplace ID、署名、全対象の Verifier と実機更新を確認。配布を停止し直前の対応 ZIP を再導入する |
 
 CI の OS 別結果は実行ホスト限定。未検証 CPU、他の IDE、クロスビルド、署名済みインストーラーはサポート対象に含めない。ソース、npm 候補、IDE の JAR に THIRD_PARTY.md を含める。公開用 CLI にも同梱する。
 

@@ -1,0 +1,19 @@
+<h2>Run a local check</h2>
+<ol>
+  <li>Open a test project in IntelliJ IDEA. In Settings → Editor → Inspections, enable Security → Cookie attributes and policy.</li>
+  <li>In a text file under a project content root, type the field name <code>Set-Cookie</code>, a colon, a space and <code>sid=demo; SameSite=None</code>. Use synthetic data only.</li>
+  <li>Look for <code>samesite-none-insecure</code> on the field name. Append <code>; Secure</code> and confirm that this warning disappears.</li>
+  <li>Choose Tools → Review Cookie Inspector Findings. Filter by file or rule. Double-click a result to open the source. Repeat the review after editing.</li>
+  <li>Open a trusted CLI JSON report and choose Tools → View Cookie Inspector Report. UNKNOWN means a result could not be established. Check the input format, policy and helper availability.</li>
+</ol>
+<p>Use the matching macOS and IDE architecture. The Rust helper runs locally. Static checks cannot confirm browser storage or transmission. Never include real fields or private project data in support requests.</p>
+<h2>最初の診断</h2>
+<ol>
+  <li>IntelliJ IDEA で検証用プロジェクトを開き、Settings → Editor → Inspections で Security → Cookie attributes and policy を有効にします。</li>
+  <li>プロジェクト配下のテキストファイルで、<code>Set-Cookie</code> の後にコロンと空白を置き、合成例 <code>sid=demo; SameSite=None</code> を続けます。</li>
+  <li>ヘッダー名に <code>samesite-none-insecure</code> が出ることを確認します。末尾に <code>; Secure</code> を追加すると、この警告が消えます。</li>
+  <li>Tools → Review Cookie Inspector Findings で一覧を開き、ファイルやルールで絞り込みます。ダブルクリックで該当箇所を開きます。修正後に再実行してください。</li>
+  <li>信頼できる CLI の JSON レポートを開き、Tools → View Cookie Inspector Report で結果を確認します。UNKNOWN は判定不能です。形式、ポリシー、ヘルパーの実行環境を確認してください。</li>
+</ol>
+<p>IDE と同じ CPU 用の macOS 版を使用してください。Rust ヘルパーはローカルで動作します。実際の保存と送信は別途観測が必要です。実データや非公開のプロジェクト情報を報告に含めないでください。</p>
+<p><a href="https://github.com/AkitoTsukahara/cookie-inspector/tree/main/ide">Guide / 利用ガイド</a> · <a href="https://github.com/AkitoTsukahara/cookie-inspector/issues">Support / 問い合わせ</a> · <a href="https://github.com/AkitoTsukahara/cookie-inspector/security/policy">Security / 非公開報告</a></p>

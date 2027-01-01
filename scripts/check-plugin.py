@@ -53,7 +53,7 @@ with tempfile.TemporaryDirectory() as temp:
             assert descriptor.findtext("name") == "Cookie Inspector"
             assert descriptor.findtext("vendor") == "AkitoTsukahara"
             assert descriptor.findtext("version") == version
-            assert descriptor.find("idea-version").attrib == {"since-build": "261", "until-build": "261.*"}
+            assert descriptor.find("idea-version").attrib == {"since-build": "263", "until-build": "263.*"}
             assert descriptor.findtext("description", "").strip()
             assert z.read("META-INF/THIRD_PARTY.md") == Path("THIRD_PARTY.md").read_bytes()
             binary = Path(temp)/name

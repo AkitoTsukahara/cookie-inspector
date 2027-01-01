@@ -1,8 +1,18 @@
-<idea-plugin>
+<idea-plugin url="https://github.com/AkitoTsukahara/cookie-inspector">
   <id>dev.cookieinspector</id>
   <name>Cookie Inspector</name>
-  <vendor>AkitoTsukahara</vendor>
-  <description>Inspect literal Set-Cookie fields offline, validate a cookie policy and review metadata reports. Browser storage and delivery require separate observations.</description>
+  <vendor url="https://github.com/AkitoTsukahara">AkitoTsukahara</vendor>
+  <description><![CDATA[
+    <p>Review cookie attributes and policy violations in IntelliJ IDEA. Cookie Inspector runs a bundled Rust helper locally, without sending your source code to a service.</p>
+    <ul>
+      <li>Find missing Secure attributes and other issues in literal Set-Cookie fields as you edit.</li>
+      <li>Validate cookie-inspector.toml and filter project findings by file, rule or UNKNOWN.</li>
+      <li>Open a Cookie Inspector CLI report or comparison to review changes and CI decisions.</li>
+    </ul>
+    <p>Static checks cannot confirm whether a browser stored or sent a cookie. Dynamic expressions may be skipped. UNKNOWN means the evidence is insufficient or the check could not run.</p>
+    <p>IntelliJ IDEA 上で Cookie 属性とポリシーをオフライン診断します。Tools メニューからプロジェクト内の指摘を絞り込み、CLI のレポートや差分を確認できます。ブラウザーでの保存と送信は別途観測が必要です。</p>
+    <p><a href="https://github.com/AkitoTsukahara/cookie-inspector/tree/main/ide">Getting started / 利用ガイド</a> · <a href="https://github.com/AkitoTsukahara/cookie-inspector/issues">Support</a></p>
+  ]]></description>
   <depends>com.intellij.modules.platform</depends>
   <extensions defaultExtensionNs="com.intellij">
     <externalAnnotator language="" implementationClass="dev.cookieinspector.CookieAnnotator"/>
