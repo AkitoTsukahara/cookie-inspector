@@ -15,7 +15,7 @@ scripts/prepare-core.sh
 
 - 配布名は cookie-inspector-core、版は 0.1.0、MIT、Rust 1.100 以上。通常依存は任意の serde のみ。CI の check-versions.py が workspace の各 crate を検査する。core は crates-io に限定し、ほかはすべて無効とする。
 - GitHub の ZIP と .crate を固定したダイジェストと SHA256SUMS で照合し、展開内容を比較する。今回の .crate は正規化前後の公開設定と作成元コミット以外の変更を認めない。ソースや依存の変更は別の版として判断する。
-- 単体演習で既定と serde、ドキュメント、外部利用例、欠落・改変からの復旧を確認する。dry-run が作ったアーカイブと単体候補のバイト一致を確認する。target/candidates/core.json の SHA、ツール版、対象、一覧、チェックサムを保管する。実行環境や版を変えた場合は再検証する。
+- 単体演習で既定と serde、ドキュメント、外部利用例、欠落・改変からの復旧を確認する。dry-run 専用に毎回空の target/publish-dry-run.* を作り、そこに出力されたすべての .crate と単体候補のバイト一致を確認する。出力がなければ停止する。通常の target/package には以前の cargo package の結果も残るため、照合元にしない。target/candidates/core.json の SHA、ツール版、対象、一覧、チェックサムを保管する。実行環境や版を変えた場合は再検証する。
 
 ## 所有者本人が行う登録
 

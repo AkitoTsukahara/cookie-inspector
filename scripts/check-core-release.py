@@ -32,7 +32,7 @@ def files(archive):
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("github", type=Path, help="directory with the three v0.1.0 release assets")
-parser.add_argument("--dry-run-archive", type=Path, help="also compare cargo publish --dry-run output")
+parser.add_argument("--dry-run-dir", required=True, type=Path, help="fresh target directory used for cargo publish --dry-run")
 args = parser.parse_args()
 for name, digest in HASHES.items():
     require(sha((args.github / name).read_bytes()) == digest, "GitHub asset checksum changed")
@@ -50,8 +50,16 @@ require(receipt["commit"] == head and receipt["channel"] == "core", "Stale rehea
 candidate = root / "core" / (NAME + ".crate")
 digest = sha(candidate.read_bytes())
 require(digest == receipt["sha256"][candidate.name], "Candidate changed after rehearsal")
-if args.dry_run_archive:
-    require(sha(args.dry_run_archive.read_bytes()) == digest, "Dry run and rehearsal archives differ")
+stage = args.dry_run_dir.resolve()
+require(stage.parent == Path("target").resolve() and stage.name.startswith("publish-dry-run."),
+        "Expected an isolated dry-run target")
+archives = sorted((stage / "package").rglob("*.crate"))
+require(archives, "Cargo did not retain a dry-run archive")
+for archive in archives:
+    require(archive.name == candidate.name and archive.resolve().is_relative_to(stage),
+            "Unexpected dry-run archive")
+    require(sha(archive.read_bytes()) == digest, "Dry run and rehearsal archives differ")
+print("Verified dry-run outputs:", *(str(a.relative_to(stage)) for a in archives))
 
 # Permit only the exact registry opt-in and clean VCS commit change.
 for suffix, before in [("Cargo.toml", b"publish = false"), ("Cargo.toml.orig", b"publish.workspace = true")]:
