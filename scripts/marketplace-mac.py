@@ -92,6 +92,9 @@ def check(files, version, arch, target, *, exercise=False):
     modules = ["com.intellij.modules.platform", "com.intellij.modules.idea"]
     require([d.text for d in xml.findall("depends") if not d.attrib] == modules
             and len(xml.findall("depends")) == len(modules)
+            and len(xml.findall("dependencies")) == 1
+            and not xml.find("dependencies").attrib
+            and [d.tag for d in xml.find("dependencies")] == ["plugin", "plugin"]
             and [d.attrib for d in xml.findall("dependencies/plugin")] == [
                 {"id": "com.intellij.modules.os.mac"}, {"id": "com.intellij.modules.arch." + arch}],
             "Wrong IDE, OS or architecture dependency")
@@ -126,11 +129,52 @@ def check(files, version, arch, target, *, exercise=False):
           else "static check")
 
 
+def check_ide(idea, arch):
+    info = json.loads((idea / "Resources/product-info.json").read_text())
+    build = info["buildNumber"]
+    require(info["productCode"] == "IU" and build.startswith("263."), "Expected IDEA 2026.3")
+    cpu = {"arm64": "aarch64", "x86_64": "amd64"}[arch]
+    require(any(p["os"] == "macOS" and p["arch"] == cpu for p in info["launch"]),
+            "Wrong IDE operating system or CPU")
+    require(arch in output("lipo", "-archs", str(idea / "MacOS/idea")).split(),
+            "Wrong IDEA launcher architecture")
+    return "IU-" + build
+
+
+def check_report(reports, build, variant):
+    folder = reports / build / "plugins/dev.cookieinspector" / variant
+    verdict = folder / "verification-verdict.txt"
+    require(list(reports.rglob(verdict.name)) == [verdict], "Missing or unexpected verifier report")
+    require(verdict.read_text().strip() == "Compatible", "Plugin Verifier did not report Compatible")
+    dependencies = (folder / "dependencies.txt").read_text().splitlines()
+    require(dependencies and dependencies[0] == "dev.cookieinspector:" + variant
+            and any("declaring module com.intellij.modules.platform" in line for line in dependencies)
+            and not any(line.startswith(("+--- (failed)", "\\--- (failed)")) for line in dependencies),
+            "Missing platform or unresolved direct dependency")
+
+
+def verify(archive, arch, version, idea, verifier, reports):
+    # Marketplace selectors are checked against plugin.xml, the helper and
+    # the target IDE above, not resolved as installable plugin dependencies.
+    build = check_ide(idea, arch)
+    reports.mkdir(parents=True, exist_ok=False)
+    with tempfile.TemporaryDirectory() as home:
+        subprocess.run(["java", f"-Dplugin.verifier.home.dir={home}", "-Xmx1600m",
+                        "-jar", str(verifier), "check-plugin", str(archive), str(idea),
+                        "-offline", "-ignore-os-arch", "-verification-reports-dir", str(reports)],
+                       check=True)
+    check_report(reports, build, f"{version}-mac-{arch}")
+    print(build, arch, "Compatible (OS and CPU checked separately)")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("arch", choices=ARCHES)
     parser.add_argument("--check", type=Path, help="Inspect an already trusted ZIP, without rebuilding")
+    parser.add_argument("--verify", type=Path, nargs=3, metavar=("IDE_CONTENTS", "VERIFIER_JAR", "NEW_REPORT_DIR"))
     args = parser.parse_args()
+    if args.verify and not args.check:
+        parser.error("--verify requires --check")
     version = output("python3", "scripts/check-versions.py").split()[-1]
     target = ARCHES[args.arch] + "-apple-darwin"
     archive = args.check
@@ -143,3 +187,5 @@ if __name__ == "__main__":
         checksum(archive)
     check(entries(archive), version, args.arch, target, exercise=args.check is None)
     print(archive.name, "SHA-256", sha(archive.read_bytes()))
+    if args.verify:
+        verify(archive, args.arch, version, *args.verify)
