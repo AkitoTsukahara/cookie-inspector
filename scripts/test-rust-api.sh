@@ -14,6 +14,13 @@ readme = Path("README.md").read_text()
 package = '[package]\nname="consumer"\nversion="0.0.0"\nedition="2024"\n'
 (app / 'Cargo.toml').write_text(package + re.search(r'```toml\n(.*?)```', readme, re.S)[1])
 (app / 'src/main.rs').write_text(re.search(r'```rust\n(.*?)```', readme, re.S)[1])
+repo = "https://github.com/AkitoTsukahara/cookie-inspector.git"
+for file, crate, ref in [
+    ("tag.toml", "core", 'tag = "v0.1.0"'),
+    ("legacy.toml", "engine", 'rev = "b39c7d75ba4eed530c9061c961a7ab3779b9183d"'),
+]:
+    (app / file).write_text(package + '[dependencies]\n' +
+                            f'cookie-inspector-{crate} = {{ git = "{repo}", {ref} }}\n')
 with (app / "candidate").open("w") as manifest:
     manifest.write(package + '[dependencies]\nhttp="1"\nserde_json="1"\n')
     for crate in ("core", "observe", "engine", "report"):
@@ -22,12 +29,17 @@ PY
 cd "$work"
 mkdir fixtures
 cp "$root"/fixtures/snapshot-v*.json fixtures/
-test "$(cargo +stable run --quiet)" = "samesite-none-insecure"
-grep -Fq 'cookie-inspector.git?tag=v0.1.0#adc05979622ed0bf604380439438d3e6b0668556' Cargo.lock
+# Verify the registry release before executing the README example.
+cargo +stable generate-lockfile
+cargo +stable update -p cookie-inspector-core --precise 0.1.0
+grep -Fq 'checksum = "bd94d0c9a5b8cf298d6c74f79ab3e9f5f0f2cfa6f8d0b9615cb3d91e99909eab"' Cargo.lock
+test "$(cargo +stable run --quiet --locked)" = "samesite-none-insecure"
 cp Cargo.toml current.toml
 cp Cargo.lock current.lock
-# Keep a pre-schema-2 reader independently of the current quickstart.
-sed -e 's/tag = "v[0-9.]*"/rev = "b39c7d75ba4eed530c9061c961a7ab3779b9183d"/' -e '/^cookie-inspector-report = /d' -e 's/^cookie-inspector-core = /cookie-inspector-engine = /' Cargo.toml > legacy.toml
+# Keep the GitHub release and pre-schema-2 reader independently testable.
+mv tag.toml Cargo.toml
+test "$(cargo +stable run --quiet)" = "samesite-none-insecure"
+grep -Fq 'cookie-inspector.git?tag=v0.1.0#adc05979622ed0bf604380439438d3e6b0668556' Cargo.lock
 mv legacy.toml Cargo.toml
 cp src/main.rs quickstart.rs
 cat > src/main.rs <<'RS'

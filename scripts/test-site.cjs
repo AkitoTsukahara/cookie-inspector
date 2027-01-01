@@ -32,8 +32,10 @@ async function main() {
     for (const lang of ['ja','en']) {
       assert.equal(await page.locator('html').getAttribute('lang'),lang);
       const release = 'https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/v0.1.0';
-      for (const selector of ['a.eyebrow', '#faq .release']) {
-        assert.equal(await page.getAttribute(selector, 'href'), release);
+      assert.equal(await page.getAttribute('#faq .release', 'href'), release);
+      assert.equal(await page.getAttribute('.resources a:last-child', 'href'), 'https://docs.rs/cookie-inspector-core/0.1.0/cookie_inspector_core/');
+      for (const selector of ['a.eyebrow', '.resources a:first-child']) {
+        assert.equal(await page.getAttribute(selector, 'href'), 'https://crates.io/crates/cookie-inspector-core/0.1.0');
       }
       assert.equal(await page.locator('#faq details').count(), 3);
       for (const summary of await page.locator('#faq summary').all()) await summary.click();
@@ -59,7 +61,7 @@ async function main() {
       }
       await page.click('#reset');
       assert.equal(await page.textContent('#rule'),'samesite-none-insecure');
-      for (const id of ['toml','rust']) {
+      for (const id of ['sh','toml','rust']) {
         await page.click('[data-copy='+id+']');
         const snippet = readme.split('```'+id+'\n')[1].split('```')[0].trim();
         assert.equal(await page.evaluate(() => window.copiedText), snippet);

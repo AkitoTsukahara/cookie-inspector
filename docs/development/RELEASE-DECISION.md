@@ -1,8 +1,8 @@
 # 第四段階の初回公開判定
 
-**GitHub Releases の v0.1.0 は Rust コアのソースを公開済み。** crates.io は cookie-inspector-core 0.1.0 単体の設定変更と事前検証まで承認済み。#88 の[本人確認事項](CHANNELS.md)は完了。正式な登録、権限の管理、撤回は本人のみが実施する。[本人用の照合手順](CORE-PUBLISH.md)と #115 で追跡する。
+**GitHub Releases の v0.1.0 は Rust コアのソースを公開済み。** [crates.io](https://crates.io/crates/cookie-inspector-core/0.1.0) も cookie-inspector-core 0.1.0 単体を公開し、配布物と外部利用を確認済み。#88 の[本人確認事項](CHANNELS.md)は完了。正式な登録、権限の管理、撤回は本人のみが実施する。[本人用の照合手順](CORE-PUBLISH.md)と #115 で追跡する。
 
-## 初回候補を単独で確認する
+## 初回候補の検証記録（登録前）
 
 Rust stable と 1.100.0 を用意し、依存を取得済みの新しい checkout で次を実行する。
 

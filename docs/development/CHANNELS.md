@@ -1,10 +1,10 @@
 # 初回配布の候補と管理権限
 
-第四段階 #88 の判断記録。候補版は全経路 `0.1.0`。[GitHub Releases v0.1.0](https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/v0.1.0) は Rust コアのソースを公開済み。crates.io の実際の公開は所有者本人が別途判断する。リポジトリの公開状態、検索結果、パッケージ名の所有権は別々に扱う。
+第四段階 #88 の判断記録。候補版は全経路 `0.1.0`。[GitHub Releases v0.1.0](https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/v0.1.0) は Rust コアのソースを公開済み。[crates.io の 0.1.0](https://crates.io/crates/cookie-inspector-core/0.1.0) は 2027-01-01 UTC に所有者本人が公開済み。リポジトリの公開状態、検索結果、パッケージ名の所有権は別々に扱う。
 
 | 配布先と候補名 | 対応候補と依存 | 状態・再開条件 |
 |---|---|---|
-| crates.io `cookie-inspector-core` | Rust 1.100 以上、既定は外部依存なし、任意 serde | 名称・担当・本人確認済み。登録と公開後の照合は #115 |
+| crates.io `cookie-inspector-core` | Rust 1.100 以上、既定は外部依存なし、任意 serde | 公開済み。所有者、配布物、利用例、docs.rs の照合は #115 |
 | crates.io `cookie-inspector-report`、`cookie-inspector-observe` | Rust 1.100 以上、core。report は JSON、observe は http と JSON | core の取得と外部ビルド確認まで保留。CDP は実験扱い |
 | crates.io `cookie-inspector-engine` | Rust 1.100 以上、core、report、PSL ほか | 内部ヘルパーを除外。依存の公開と最終ロックを待つ |
 | crates.io `cookie-inspector-cli`、GitHub Releases `cookie-inspector` | engine、core、report、TLS。Linux x86_64、Windows x86_64、macOS arm64・x86_64 は個別の検証候補 | ソース配布とバイナリーを別判定。後者の初回候補は Intel Mac のみ |

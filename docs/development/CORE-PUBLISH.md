@@ -2,6 +2,12 @@
 
 [GitHub Releases](https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/v0.1.0) は配布済み。タグ v0.1.0 は adc05979622ed0bf604380439438d3e6b0668556 に固定する。公開無効のまま生成した GitHub 版を再登録したり、タグや配布物を作り直したりしない。レジストリ公開の判断・認証・実施と撤回は所有者本人のみが行う。代替担当なし。記録先は [#115](https://github.com/AkitoTsukahara/cookie-inspector/issues/115)。
 
+## 公開結果（2027-01-01 UTC）
+
+[crates.io 0.1.0](https://crates.io/crates/cookie-inspector-core/0.1.0) と [docs.rs](https://docs.rs/cookie-inspector-core/0.1.0/cookie_inspector_core/) を確認した。公開者と単独の所有者は AkitoTsukahara。yank なし。8c14c2384f5f95ea796472569717dff64d0e10ef からの公開前候補、公開 API、インデックス、直接取得した配布物、空の Cargo キャッシュで取得した .crate の SHA-256 はすべて `bd94d0c9a5b8cf298d6c74f79ab3e9f5f0f2cfa6f8d0b9615cb3d91e99909eab`。外部プロジェクトで Rust 1.100.0 と stable、既定と serde の両方で日英の例と Secure 追加後の結果を確認した。
+
+以下は初回登録時の記録。**0.1.0 は再公開しない。** 次の版では対象版と比較基準を更新し、所有者の新たな承認を得る。
+
 ## 公開前の照合
 
 Rust stable、1.100.0、Python 3、curl を用意する。公開用の認証情報は不要。main の対象 SHA の Validation 成功を確認し、新しい checkout で行う。古い target/candidates/core や複数 crate の演習用ファイルは再利用しない。

@@ -2,17 +2,23 @@
 
 Inspect HTTP `Set-Cookie` headers in Rust. Catch missing attributes, check a cookie against your application policy, and compare observations across releases.
 
-[v0.1.0 downloads](https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/v0.1.0) · [Interactive guide](https://akitotsukahara.github.io/cookie-inspector/?lang=en) · [日本語](README.ja.md) · [Core examples](crates/core/README.md) · [CLI quickstart](QUICKSTART.md)
+[crates.io](https://crates.io/crates/cookie-inspector-core/0.1.0) · [docs.rs](https://docs.rs/cookie-inspector-core/0.1.0/cookie_inspector_core/) · [GitHub downloads](https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/v0.1.0) · [Interactive guide](https://akitotsukahara.github.io/cookie-inspector/?lang=en) · [日本語](README.ja.md) · [Core examples](crates/core/README.md) · [CLI quickstart](QUICKSTART.md)
 
 ## Add the library
 
 `cookie-inspector-core` runs offline with **no dependencies by default**. It keeps metadata such as value length, never the cookie value. Enable the optional `serde` feature to serialize metadata.
 
-**v0.1.0** is available as Rust library source on GitHub. Use Git and Rust 1.100 or later. Add this line under `[dependencies]` in `Cargo.toml` or create that section as shown.
+In a project using Rust 1.100 or later, run:
+
+```sh
+cargo add cookie-inspector-core@0.1.0
+```
+
+Alternatively, add the dependency under `[dependencies]` in `Cargo.toml`.
 
 ```toml
 [dependencies]
-cookie-inspector-core = { git = "https://github.com/AkitoTsukahara/cookie-inspector.git", tag = "v0.1.0" }
+cookie-inspector-core = "0.1.0"
 ```
 
 ## Catch a missing Secure attribute
@@ -49,9 +55,9 @@ An issued cookie may never reach storage. A deletion instruction alone cannot pr
 
 ## Questions
 
-**Can I install without Git?** Download the [core ZIP, .crate and SHA256SUMS](https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/v0.1.0). Verify both files with `shasum -a 256 -c SHA256SUMS` on macOS or `sha256sum -c SHA256SUMS` on Linux. Extract the ZIP in your project root and use `cookie-inspector-core = { path = "./cookie-inspector-core-0.1.0" }` in place of the Git dependency. See [updates and recovery](UPGRADING.md).
+**How do I install from a ZIP?** Download the [core ZIP, .crate and SHA256SUMS](https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/v0.1.0). Verify both files with `shasum -a 256 -c SHA256SUMS` on macOS or `sha256sum -c SHA256SUMS` on Linux. Extract the ZIP in your project root and use `cookie-inspector-core = { path = "./cookie-inspector-core-0.1.0" }` in place of the registry dependency. See [updates and recovery](UPGRADING.md).
 
-**Is this on crates.io?** The current release is on GitHub only. Use the tag or ZIP above. A registry version alone will not install it.
+**How do I switch from the Git tag?** Replace the dependency containing `git` and `tag` with the version above and run `cargo check`. Use the same source for all dependencies that share core types.
 
 **Where can I get help?** [Open an issue](https://github.com/AkitoTsukahara/cookie-inspector/issues/new) with your Rust version and a synthetic example. Report security concerns privately.
 

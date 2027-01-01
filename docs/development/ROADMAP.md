@@ -4,7 +4,7 @@
 
 ## v0.1.0 の配布状況
 
-[GitHub の Rust コア](https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/v0.1.0) は公開済み。タグと添付物は維持する。後続の公開作業はそれぞれ所有者の判断を受ける。
+[GitHub の Rust コア](https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/v0.1.0) と [crates.io の 0.1.0](https://crates.io/crates/cookie-inspector-core/0.1.0) は公開済み。タグと添付物は維持する。後続の公開作業はそれぞれ所有者の判断を受ける。
 
 - [#115 crates.io 登録と公開後の照合](https://github.com/AkitoTsukahara/cookie-inspector/issues/115) · [手順](CORE-PUBLISH.md)
 - [#113 npm の公開準備](https://github.com/AkitoTsukahara/cookie-inspector/issues/113)

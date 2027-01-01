@@ -2,7 +2,7 @@
 
 [第四段階の経路別判定と復旧演習](RELEASE-DECISION.md) · [Apple Silicon 実機検証 #109](https://github.com/AkitoTsukahara/cookie-inspector/issues/109)
 
-[v0.1.0](https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/v0.1.0) は Rust コア単体を GitHub で配布中。crates.io への登録は[本人用手順](CORE-PUBLISH.md)で管理する。Cargo workspace をバージョンの基準とし、Gradle と非公開の npm パッケージも同じ版にする。スキーマ番号と利用者のポリシー版は別に管理する。
+[v0.1.0](https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/v0.1.0) は Rust コア単体を GitHub と [crates.io](https://crates.io/crates/cookie-inspector-core/0.1.0) で配布中。[公開後の照合記録](CORE-PUBLISH.md) を参照。Cargo workspace をバージョンの基準とし、Gradle と非公開の npm パッケージも同じ版にする。スキーマ番号と利用者のポリシー版は別に管理する。
 
 ## 再現手順
 
