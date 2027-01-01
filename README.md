@@ -1,10 +1,12 @@
 # Cookie Inspector
 
-Inspect HTTP `Set-Cookie` headers in Rust. Catch missing attributes, check a cookie against your application policy, and compare observations across releases.
+Inspect HTTP `Set-Cookie` headers in Rust, JavaScript or TypeScript. Catch missing attributes, check a cookie against your application policy, and compare observations across releases.
 
-[crates.io](https://crates.io/crates/cookie-inspector-core/0.1.0) · [docs.rs](https://docs.rs/cookie-inspector-core/0.1.0/cookie_inspector_core/) · [GitHub downloads](https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/v0.1.0) · [Interactive guide](https://akitotsukahara.github.io/cookie-inspector/?lang=en) · [日本語](README.ja.md) · [Core examples](crates/core/README.md) · [CLI quickstart](QUICKSTART.md)
+[crates.io](https://crates.io/crates/cookie-inspector-core/0.1.0) · [npm](https://www.npmjs.com/package/@akito_tsukahara/cookie-inspector-wasm) · [docs.rs](https://docs.rs/cookie-inspector-core/0.1.0/cookie_inspector_core/) · [GitHub downloads](https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/v0.1.0) · [Interactive guide](https://akitotsukahara.github.io/cookie-inspector/?lang=en) · [日本語](README.ja.md) · [Core examples](crates/core/README.md) · [CLI quickstart](QUICKSTART.md)
 
-## Add the library
+[Rust](#rust) · [JavaScript / TypeScript](#javascript-and-typescript)
+
+## Rust
 
 `cookie-inspector-core` runs offline with **no dependencies by default**. It keeps metadata such as value length, never the cookie value. Enable the optional `serde` feature to serialize metadata.
 
@@ -21,7 +23,7 @@ Alternatively, add the dependency under `[dependencies]` in `Cargo.toml`.
 cookie-inspector-core = "0.1.0"
 ```
 
-## Catch a missing Secure attribute
+### Catch a missing Secure attribute
 
 Save this as `src/main.rs` and run `cargo run`. Pass one field at a time, without the `Set-Cookie:` prefix. A comma in an Expires date belongs to the same field.
 
@@ -42,6 +44,29 @@ fn main() {
 
 The example prints `samesite-none-insecure`. If cross-site use is intentional, serve over HTTPS and append `; Secure` to the field. Run it again and that line disappears. Other findings are filtered out in this example.
 
+## JavaScript and TypeScript
+
+Install on Node.js 24. The package includes TypeScript declarations and WebAssembly. You do not need Rust.
+
+```sh
+npm install @akito_tsukahara/cookie-inspector-wasm@0.1.0
+```
+
+Save this as `check.mjs` and run `node check.mjs`.
+
+```js
+import api from '@akito_tsukahara/cookie-inspector-wasm';
+
+const report = JSON.parse(api.inspect('sid=demo; SameSite=None'));
+for (const finding of report.findings) {
+  if (finding.rule === 'samesite-none-insecure') {
+    console.log(finding.rule);
+  }
+}
+```
+
+This prints `samesite-none-insecure`. Append `; Secure` to clear that warning. In a browser, use the `/web` entry point and wait for `await init()` before inspecting. [CommonJS and browser setup](crates/wasm/README.md)
+
 ## What can I check?
 
 | Task | Start here |
@@ -59,11 +84,11 @@ An issued cookie may never reach storage. A deletion instruction alone cannot pr
 
 **How do I switch from the Git tag?** Replace the dependency containing `git` and `tag` with the version above and run `cargo check`. Use the same source for all dependencies that share core types.
 
-**Where can I get help?** [Open an issue](https://github.com/AkitoTsukahara/cookie-inspector/issues/new) with your Rust version and a synthetic example. Report security concerns privately.
+**Where can I get help?** [Open an issue](https://github.com/AkitoTsukahara/cookie-inspector/issues/new) with your Rust, Node.js or browser version and a synthetic example. Report security concerns privately.
 
 ## Other interfaces
 
-The v0.1.0 downloads contain only the Rust core. These guides cover additional tools you can build from source.
+Build the CLI and IDE plugin from source.
 
 [CLI and CI](crates/cli/README.md) · [Reports](crates/report/README.md) · [JavaScript and WebAssembly](crates/wasm/README.md) · [IntelliJ IDEA](ide/README.md)
 

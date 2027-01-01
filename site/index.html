@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Cookie Inspector — Set-Cookie を Rust でオフライン解析。Try an interactive HTTP cookie example and start using the Rust library.">
-<title>Cookie Inspector — Set-Cookie for Rust</title>
+<meta name="description" content="Cookie Inspector — Set-Cookie を Rust、JavaScript、TypeScript でオフライン解析。Try an interactive HTTP cookie example and get started with Rust or npm.">
+<title>Cookie Inspector — Set-Cookie for Rust, JavaScript and TypeScript</title>
 <link rel="icon" href="./mark.svg">
 <link rel="stylesheet" href="./style.css">
 <script defer src="./guide.js"></script>
@@ -20,10 +20,10 @@
 <main class="wrap" id="top">
 <section class="hero">
 <div>
-<a class="eyebrow" href="https://crates.io/crates/cookie-inspector-core/0.1.0"><span></span> RUST LIBRARY &nbsp; / &nbsp; v0.1.0 ↗</a>
+<a class="eyebrow" href="#start"><span></span> RUST + WASM &nbsp; / &nbsp; v0.1.0 ↓</a>
 <h1 data-en="Inspect cookies.&#10;Keep values private.">Cookie の属性を、&#10;値を残さずに診断。</h1>
-<p data-en="Check Set-Cookie headers for missing attributes and compare changes in Rust. Runs offline with no dependencies by default.">Set-Cookie の指定漏れや、修正前後の違いを調べる Rust ライブラリ。既定の外部依存はゼロ。オフラインで動作します。</p>
-<div class="actions"><a class="primary" href="#demo" data-en="Try the demo ↓">デモを試す ↓</a><a class="secondary" href="#start" data-en="Start with Rust →">Rust で始める →</a></div>
+<p data-en="Check Set-Cookie headers for missing attributes and compare changes offline in Rust, JavaScript or TypeScript.">Rust、JavaScript、TypeScript で Set-Cookie の属性の指定漏れや修正前後の違いをオフラインで調べられます。</p>
+<div class="actions"><a class="primary" href="#demo" data-en="Try the demo ↓">デモを試す ↓</a><a class="secondary" href="#start" data-en="Start with Rust →">Rust で始める →</a><a class="secondary" href="#javascript" data-en="Use npm →">npm で始める →</a></div>
 </div>
 <img src="./inspect.svg" width="490" height="366" alt="">
 </section>
@@ -42,11 +42,11 @@
 <h3 id="verdict"></h3><code id="rule"></code><p id="explain"></p>
 </div>
 </div>
-<noscript>Enable JavaScript to try the example. The Rust guide below works without it.</noscript>
+<noscript>Enable JavaScript to try the example. The guide below works without it.</noscript>
 </section>
 <section id="start">
 <div class="kicker">02 &nbsp; / &nbsp; QUICKSTART</div>
-<h2 data-en="Run your first check">最初の診断を実行する</h2>
+<h2 data-en="Start with Rust">Rust で始める</h2>
 <p data-en="Run this command in a Rust 1.100 or later project to install the core library from crates.io.">Rust 1.100 以上のプロジェクトで次のコマンドを実行し、crates.io からコアライブラリを導入します。</p>
 <div class="resources"><a href="https://crates.io/crates/cookie-inspector-core/0.1.0">crates.io ↗</a><a href="https://docs.rs/cookie-inspector-core/0.1.0/cookie_inspector_core/" data-en="API reference ↗">API リファレンス ↗</a></div>
 <div class="snippet"><div class="bar"><b>Terminal</b><button type="button" data-copy="sh" data-en="Copy">コピー</button></div><pre><code id="sh">cargo add cookie-inspector-core@0.1.0</code></pre></div>
@@ -67,8 +67,25 @@ fn main() {
 }</code></pre></div>
 <p data-en="Run cargo run. The example prints samesite-none-insecure. Add ; Secure to the field and rerun it. The example filters for that one rule, so the second run prints nothing.">cargo run を実行すると samesite-none-insecure と表示されます。末尾に ; Secure を追加して再実行すると、この例で絞り込んだ指摘が消えます。</p>
 </section>
+<section id="javascript">
+<div class="kicker">03 &nbsp; / &nbsp; NPM</div>
+<h2>JavaScript / TypeScript</h2>
+<p data-en="Install on Node.js 24. TypeScript declarations and WebAssembly are included. You do not need Rust.">Node.js 24 で導入します。型定義と WebAssembly を同梱しているため、Rust のインストールは不要です。</p>
+<div class="resources"><a href="https://www.npmjs.com/package/@akito_tsukahara/cookie-inspector-wasm">npm ↗</a><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/crates/wasm/README.md" data-en="CommonJS and browser setup ↗">CommonJS とブラウザーの導入手順 ↗</a></div>
+<div class="snippet"><div class="bar"><b>Terminal</b><button type="button" data-copy="npm" data-en="Copy">コピー</button></div><pre><code id="npm">npm install @akito_tsukahara/cookie-inspector-wasm@0.1.0</code></pre></div>
+<div class="snippet"><div class="bar"><b>check.mjs</b><button type="button" data-copy="js" data-en="Copy">コピー</button></div><pre><code id="js">import api from '@akito_tsukahara/cookie-inspector-wasm';
+
+const report = JSON.parse(api.inspect('sid=demo; SameSite=None'));
+for (const finding of report.findings) {
+  if (finding.rule === 'samesite-none-insecure') {
+    console.log(finding.rule);
+  }
+}</code></pre></div>
+<p data-en="Run node check.mjs to see samesite-none-insecure. Append ; Secure to the field and run it again to clear that warning.">node check.mjs を実行すると samesite-none-insecure と表示されます。末尾に ; Secure を追加して再実行すると、この警告が消えます。</p>
+<p data-en="In the browser, load the /web module and wait for await init() before inspecting.">ブラウザーでは /web モジュールを読み込み、await init() の完了後に診断します。</p>
+</section>
 <section id="concept">
-<div class="kicker">03 &nbsp; / &nbsp; EVIDENCE</div>
+<div class="kicker">04 &nbsp; / &nbsp; EVIDENCE</div>
 <h2 data-en="What does a header prove?">ヘッダーから分かること</h2>
 <div class="steps">
 <article><b>01 / Issued</b><h3 data-en="The server issued it">サーバーが発行した</h3><p data-en="Check the attributes in the response. A deletion instruction alone cannot prove logout.">応答に含まれる属性を調べます。削除指示だけではログアウトの完了は確認できません。</p></article>
@@ -78,7 +95,7 @@ fn main() {
 <p data-en="The parser keeps metadata such as value length. Names, paths and domains can be sensitive. Keep real headers out of logs and reports.">解析結果には値の長さなどが残ります。名前・パス・ドメインも機密情報になり得ます。ログや報告に実際のヘッダーを含めないでください。</p>
 </section>
 <section id="faq">
-<div class="kicker">04 &nbsp; / &nbsp; FAQ</div>
+<div class="kicker">05 &nbsp; / &nbsp; FAQ</div>
 <h2 data-en="Using the release">リリース版の使い方</h2>
 <a class="release" href="https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/v0.1.0" data-en="Download the Rust core · v0.1.0 ↗">Rust コア v0.1.0 をダウンロード ↗</a>
 <details><summary data-en="How do I install from a ZIP?">ZIP から導入するには？</summary>
@@ -88,9 +105,9 @@ Linux  · sha256sum -c SHA256SUMS</pre>
 <p data-en="Extract the ZIP in your project root and replace the registry dependency with this line.">ZIP をプロジェクト直下に展開し、上記の依存指定を次の行に置き換えます。</p>
 <pre>cookie-inspector-core = { path = "./cookie-inspector-core-0.1.0" }</pre></details>
 <details><summary data-en="How do I switch from the Git tag?">Git タグから移行するには？</summary>
-<p data-en="Replace the Git dependency in Cargo.toml with the version above and run cargo check. The CLI, npm package and IDE plugin are outside this release.">Cargo.toml の git と tag を含む依存指定を上記のバージョン指定に置き換え、cargo check を実行します。CLI、npm パッケージ、IDE プラグインはこのリリースの対象外です。</p></details>
+<p data-en="Replace the Git dependency in Cargo.toml with the version above and run cargo check. The CLI and IDE plugin are outside this release.">Cargo.toml の git と tag を含む依存指定を上記のバージョン指定に置き換え、cargo check を実行します。CLI と IDE プラグインはこのリリースの対象外です。</p></details>
 <details><summary data-en="How do I get help?">質問や不具合の報告先は？</summary>
-<p data-en="Include your Rust version and a synthetic example. Never attach actual headers. Use a private report for security concerns.">Rust の版と合成した再現例を添えてください。実際のヘッダーは送らず、セキュリティ上の懸念は非公開で報告してください。</p>
+<p data-en="Include your Rust, Node.js or browser version and a synthetic example. Never attach actual headers. Use a private report for security concerns.">Rust、Node.js またはブラウザーの版と合成した再現例を添えてください。実際のヘッダーは送らず、セキュリティ上の懸念は非公開で報告してください。</p>
 <a href="https://github.com/AkitoTsukahara/cookie-inspector/issues/new" data-en="Open an issue ↗">Issue を作成 ↗</a> · <a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/SECURITY.md" data-en="Report privately ↗">非公開で報告 ↗</a></details>
 </section>
 <section class="more">
