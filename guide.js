@@ -1,6 +1,7 @@
 'use strict';
 const byId = id => document.getElementById(id);
 const en = new URLSearchParams(location.search).get('lang') === 'en';
+for (const link of document.querySelectorAll('[data-docs-link]')) link.href = en ? './docs/' : './docs/ja/';
 if (en) {
   document.documentElement.lang = 'en';
   document.querySelectorAll('[data-en]').forEach(el => { el.textContent = el.dataset.en; });
