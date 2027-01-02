@@ -84,7 +84,7 @@ An issued cookie may never reach storage. A deletion instruction alone cannot pr
 
 **How do I switch from the Git tag?** Replace the dependency containing `git` and `tag` with the version above and run `cargo check`. Use the same source for all dependencies that share core types.
 
-**Where can I get help?** [Open an issue](https://github.com/AkitoTsukahara/cookie-inspector/issues/new) with your Rust, Node.js or browser version and a synthetic example. Report security concerns privately.
+**Where can I get help?** [Open an issue](https://github.com/AkitoTsukahara/cookie-inspector/issues/new/choose) with your Rust, Node.js or browser version and a synthetic example. For security concerns, follow [the reporting procedure](SECURITY.md) using GitHub Issues.
 
 ## Other interfaces
 
@@ -94,6 +94,8 @@ Build the CLI and IDE plugin from source.
 
 ## Privacy and support
 
-Names, domains and paths can still be sensitive. Keep raw headers out of logs and reports. [Report vulnerabilities privately](SECURITY.md) with synthetic examples.
+Names, domains and paths can still be sensitive. Keep raw headers out of logs and reports. For security concerns, use the [public-safe reporting form](SECURITY.md) without disclosing vulnerability details.
 
 [Upgrades and compatibility](UPGRADING.md) · [MIT license](LICENSE) · [Third-party notices](THIRD_PARTY.md)
+
+[Privacy and data handling](PRIVACY.md) · [Security reporting](SECURITY.md) · [Support](SUPPORT.md) · [Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md)

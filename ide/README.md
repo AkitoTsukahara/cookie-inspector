@@ -34,7 +34,7 @@ Apple Silicon での動作は検証中です。署名やチェックサムに問
 4. 信頼できる CLI の JSON レポートを開き、Tools → View Cookie Inspector Report を選びます。UNKNOWN は判定不能です。静的診断ではブラウザーが保存・送信したかは確認できません。
 
 問題があれば Settings → Plugins で無効化し、再起動後に削除してください。安全な旧版がある場合のみ同じ CPU 用の ZIP を再導入します。
-[不具合の報告](https://github.com/AkitoTsukahara/cookie-inspector/issues)には合成例を使い、[セキュリティ上の問題は非公開](../SECURITY.md)でご連絡ください。
+[不具合の報告](https://github.com/AkitoTsukahara/cookie-inspector/issues)には合成例を使い、[セキュリティ報告手順](../SECURITY.md)に従い、Issueから公開可能な概要のみでご連絡ください。
 
 ## Use
 
@@ -94,3 +94,5 @@ files, exceeding 256 extracted fields, 16 KiB per field or 1 MiB for the
 UTF-8 bridge request (including JSON and policy) produces UNKNOWN. Exported
 Cookie Inspector highlights cover only the header name. Other inspections
 can export source text, so review the entire export before sharing.
+
+[Privacy / プライバシー](../PRIVACY.md) · [Security reporting / セキュリティ報告](../SECURITY.md) · [Support / サポート](../SUPPORT.md)

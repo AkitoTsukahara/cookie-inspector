@@ -5,7 +5,7 @@
 ## 候補
 
 - Cookie Inspector（dev.cookieinspector）、AkitoTsukahara、無料、Stable、MIT。初回の対象は macOS の IntelliJ IDEA 2026.3（263 系）のみ。候補名とベンダーなどの掲載条件は提出前に再確認する。
-- [説明文](../../../ide/src/main/resources/META-INF/plugin.xml) の description と [Getting Started](getting-started.html) を使用。タグ案は Inspection、Security、Static Analysis。公開窓口は [Issues](https://github.com/AkitoTsukahara/cookie-inspector/issues)、脆弱性は [非公開報告](../../../SECURITY.md)。
+- [説明文](../../../ide/src/main/resources/META-INF/plugin.xml) の description と [Getting Started](getting-started.html) を使用。タグ案は Inspection、Security、Static Analysis。公開窓口は [Issues](https://github.com/AkitoTsukahara/cookie-inspector/issues)、脆弱性の疑いは [セキュリティ報告手順](../../../SECURITY.md) を案内し、入口を Issues に統一する。[プライバシー方針](../../../PRIVACY.md)と[サポート方針](../../../SUPPORT.md)を掲載文から参照する。審査中のZIPは変更せず、掲載情報を編集可能になったときに反映を確認する。
 - [ソース](https://github.com/AkitoTsukahara/cookie-inspector)、[ライセンス](../../../LICENSE)、[利用ガイド](../../../ide/README.md)。実際の申請時にソースを対応するコミットに固定する。個人の連絡先は公開しない。
 
 ## パッケージの検査

@@ -25,6 +25,6 @@ exits with 0. Look for `resolved` on that rule in the diff. A note about
 cross-site access or an UNKNOWN about missing context can remain.
 Static input makes no network request and cannot establish browser storage.
 Keep snapshots private because names and paths can identify your application.
-See the [CLI guide](crates/cli/README.md) and [private reporting instructions](SECURITY.md).
+See the [CLI guide](crates/cli/README.md) and [security reporting instructions](SECURITY.md).
 
 [Installation, upgrades, recovery and changes](UPGRADING.md)
