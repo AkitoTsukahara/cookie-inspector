@@ -2,7 +2,7 @@
 
 HTTP の `Set-Cookie` を Rust、JavaScript、TypeScript で解析できるライブラリです。属性の指定漏れを見つけ、用途ごとのポリシーを検査し、リリース前後で Cookie の変化を比較できます。
 
-[crates.io](https://crates.io/crates/cookie-inspector-core/0.1.0) · [npm](https://www.npmjs.com/package/@akito_tsukahara/cookie-inspector-wasm) · [docs.rs](https://docs.rs/cookie-inspector-core/0.1.0/cookie_inspector_core/) · [GitHub 配布物](https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/v0.1.0) · [操作できるガイド](https://akitotsukahara.github.io/cookie-inspector/?lang=ja) · [English](README.md) · [コアの使用例](crates/core/README.md) · [CLI で試す](QUICKSTART.ja.md)
+**[ドキュメント（導入・設定・機能別ガイド）](https://akitotsukahara.github.io/cookie-inspector/docs/ja/)** · [crates.io](https://crates.io/crates/cookie-inspector-core/0.1.0) · [npm](https://www.npmjs.com/package/@akito_tsukahara/cookie-inspector-wasm) · [docs.rs](https://docs.rs/cookie-inspector-core/0.1.0/cookie_inspector_core/) · [GitHub 配布物](https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/v0.1.0) · [操作できるガイド](https://akitotsukahara.github.io/cookie-inspector/?lang=ja) · [English](README.md) · [コアの使用例](crates/core/README.md) · [CLI で試す](QUICKSTART.ja.md)
 
 [Rust](#rust) · [JavaScript / TypeScript](#javascript-and-typescript)
 

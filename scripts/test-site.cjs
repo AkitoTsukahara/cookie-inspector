@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const {chromium} = require('playwright-core');
 
 async function main() {
+  execFileSync(process.execPath, ['scripts/render-user-docs.cjs', '--check'], {stdio:'inherit'});
   const browser = await chromium.launch();
   try {
     const origin = 'https://guide.example.test';
@@ -21,7 +22,8 @@ async function main() {
     await page.route('**/*', route => {
       const url = new URL(route.request().url());
       const name = url.pathname.slice('/cookie-inspector/'.length) || 'index.html';
-      if (!url.href.startsWith(root) || !['index.html','style.css','guide.js','mark.svg','inspect.svg'].includes(name)) {
+      const documentation = /^docs\/(?:ja\/)?(?:(?:quickstart|configuration|usage|reference)\/)?index\.html$/.test(name) || ['docs/docs.css', 'docs/docs.js'].includes(name);
+      if (!url.href.startsWith(root) || (!['index.html','style.css','guide.js','mark.svg','inspect.svg'].includes(name) && !documentation)) {
         errors.push('unexpected request');
         return route.abort();
       }
@@ -71,6 +73,26 @@ async function main() {
       if (lang === 'ja') {
         await Promise.all([page.waitForURL(root+'?lang=en'), page.click('#lang')]);
       }
+    }
+    // Generated documentation must work under the Project Pages prefix with no external requests.
+    for (const lang of ['en', 'ja']) {
+      const path = lang === 'ja' ? 'docs/ja/' : 'docs/';
+      await page.goto(root + path + 'index.html');
+      assert.equal(await page.locator('html').getAttribute('lang'), lang);
+      assert.equal(await page.locator('main h1').textContent(), lang === 'ja' ? 'インストール' : 'Installation');
+      const quickstart = page.locator('.sidebar a').filter({hasText: lang === 'ja' ? 'クイックスタート' : 'Quickstart'});
+      await quickstart.click();
+      assert.equal(await page.locator('.sidebar a[aria-current=page]').textContent(), lang === 'ja' ? 'クイックスタート' : 'Quickstart');
+      for (const width of [320, 390, 768, 1280]) {
+        await page.setViewportSize({width, height:800});
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+      }
+      const firstCode = await page.locator('main .code-block code').first().textContent();
+      await page.locator('main .copy').first().click();
+      assert.equal(await page.evaluate(() => window.copiedText), firstCode);
+      await page.locator('header a[hreflang]').click();
+      assert.equal(await page.locator('html').getAttribute('lang'), lang === 'ja' ? 'en' : 'ja');
+      assert.equal(await page.locator('main h1').textContent(), lang === 'ja' ? 'Quickstart' : 'クイックスタート');
     }
     assert.deepEqual(errors, []);
     console.log('Guide examples, layouts and CLI diagnostics passed in both languages');

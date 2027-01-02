@@ -1,0 +1,34 @@
+<!doctype html>
+<!-- Generated from docs/user-guide/content.json by scripts/render-user-docs.cjs. Edit source, then regenerate. -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="利用目的を選び、各インターフェースの詳細ガイドで入力形式・制限・APIを確認します。">
+<title>機能別ガイド · Cookie Inspector ドキュメント</title>
+<link rel="stylesheet" href="../../docs.css">
+<script defer src="../../docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">本文へ移動</a>
+<header class="top"><div class="top-inner"><a class="brand" href="../../../index.html?lang=ja">Cookie Inspector</a><span class="version">v0.1.0</span><nav aria-label="プロジェクト"><a href="../index.html">ドキュメント</a><a href="https://github.com/AkitoTsukahara/cookie-inspector">GitHub</a><a lang="en" hreflang="en" href="../../usage/index.html">English</a></nav></div></header>
+<div class="layout">
+<aside class="sidebar"><nav aria-label="ドキュメントナビゲーション">
+<div class="nav-title">はじめに</div><ul><li><a href="../index.html">インストール</a></li><li><a href="../quickstart/index.html">クイックスタート</a></li><li><a href="../configuration/index.html">設定と根拠</a></li></ul>
+<div class="nav-title">利用・リファレンス</div><ul><li><a href="index.html" aria-current="page">機能別ガイド</a></li><li><a href="../reference/index.html">リファレンス・トラブル対応</a></li></ul>
+<div class="nav-title">プロジェクト</div><ul><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/v0.1.0">配布物</a></li><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/SUPPORT.md">サポート</a></li><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/SECURITY.md">セキュリティ報告</a></li><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/PRIVACY.md">プライバシー</a></li></ul>
+</nav></aside>
+<main id="main"><div class="breadcrumb">ドキュメント / v0.1.0</div><h1>機能別ガイド</h1><p class="lead">利用目的を選び、各インターフェースの詳細ガイドで入力形式・制限・APIを確認します。</p>
+<section id="section-1"><h2>発行属性を検査</h2>
+<div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">指摘例</th><th scope="col">確認理由</th><th scope="col">対処の考え方</th></tr></thead><tbody><tr><th scope="row">samesite-none-insecure</th><td>SameSite=None に Secure がない</td><td>サイト間送信が必要ならHTTPSとSecure、そうでなければSameSite設計を見直す。</td></tr><tr><th scope="row">httponly-missing</th><td>HttpOnlyが必要なCookieのスクリプトアクセス</td><td>用途を確認し、スクリプトで読む必要がなければHttpOnlyを付与。</td></tr><tr><th scope="row">scope-collision</th><td>同名のCookie・スコープの衝突</td><td>完全な文脈でホスト・パスを確認し、名前だけで同一と断定しない。</td></tr></tbody></table></div>
+<ul class="links"><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/docs/RULES.md">ルールIDと既定重大度</a></li><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/docs/DIAGNOSTICS.md">診断・例外の読み方</a></li></ul></section>
+<section id="section-2"><h2>ログインからログアウトを追跡</h2>
+<p>発行・保存・送信を区別して観測。比較可能な範囲と版の結果を比べます。削除指示だけでブラウザーからの削除やセッション無効化を保証できません。</p>
+<ul class="links"><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/docs/LIFECYCLE.md">ライフサイクルの形式と解釈</a></li><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/crates/observe/README.md">観測アダプター</a></li><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/crates/core/README.md#compare-inventories">インベントリの比較</a></li></ul></section>
+<section id="section-3"><h2>CIとIDEレポート</h2>
+<p>同じ対象・ポリシーのCLIスナップショットと差分を使い、指摘の有無だけでなく完全性・判定を確認します。IDEでは Security → Cookie attributes and policy を有効化し、複数フィールドの相関はCLIで確認します。</p>
+<ul class="links"><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/crates/cli/README.md#ci-gates">CLIゲート・終了コード</a></li><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/ide/README.md">IDEとレポート閲覧</a></li><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/crates/wasm/README.md#api-and-input-limits">Wasm APIと制限</a></li></ul></section>
+<nav class="pagination" aria-label="前後のページ"><a rel="prev" href="../configuration/index.html">前へ：設定と根拠</a><a rel="next" href="../reference/index.html">次へ：リファレンス・トラブル対応</a></nav></main>
+<aside class="toc"><nav aria-label="このページの内容"><div class="nav-title">このページの内容</div><ul><li><a href="#section-1">発行属性を検査</a></li><li><a href="#section-2">ログインからログアウトを追跡</a></li><li><a href="#section-3">CIとIDEレポート</a></li></ul></nav></aside></div>
+<footer><a href="../../../index.html?lang=ja">Cookie Inspector</a><span>MITライセンス</span><a href="https://github.com/AkitoTsukahara/cookie-inspector/issues/new/choose">フィードバック</a></footer>
+</body></html>

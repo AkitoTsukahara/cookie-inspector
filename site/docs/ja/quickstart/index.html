@@ -1,0 +1,76 @@
+<!doctype html>
+<!-- Generated from docs/user-guide/content.json by scripts/render-user-docs.cjs. Edit source, then regenerate. -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="属性の指定漏れを1件検出し、修正してその警告が消えることを確認します。すべて合成入力です。">
+<title>クイックスタート · Cookie Inspector ドキュメント</title>
+<link rel="stylesheet" href="../../docs.css">
+<script defer src="../../docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">本文へ移動</a>
+<header class="top"><div class="top-inner"><a class="brand" href="../../../index.html?lang=ja">Cookie Inspector</a><span class="version">v0.1.0</span><nav aria-label="プロジェクト"><a href="../index.html">ドキュメント</a><a href="https://github.com/AkitoTsukahara/cookie-inspector">GitHub</a><a lang="en" hreflang="en" href="../../quickstart/index.html">English</a></nav></div></header>
+<div class="layout">
+<aside class="sidebar"><nav aria-label="ドキュメントナビゲーション">
+<div class="nav-title">はじめに</div><ul><li><a href="../index.html">インストール</a></li><li><a href="index.html" aria-current="page">クイックスタート</a></li><li><a href="../configuration/index.html">設定と根拠</a></li></ul>
+<div class="nav-title">利用・リファレンス</div><ul><li><a href="../usage/index.html">機能別ガイド</a></li><li><a href="../reference/index.html">リファレンス・トラブル対応</a></li></ul>
+<div class="nav-title">プロジェクト</div><ul><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/v0.1.0">配布物</a></li><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/SUPPORT.md">サポート</a></li><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/SECURITY.md">セキュリティ報告</a></li><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/PRIVACY.md">プライバシー</a></li></ul>
+</nav></aside>
+<main id="main"><div class="breadcrumb">ドキュメント / v0.1.0</div><h1>クイックスタート</h1><p class="lead">属性の指定漏れを1件検出し、修正してその警告が消えることを確認します。すべて合成入力です。</p>
+<section id="section-1"><h2>Rust（新規プロジェクト）</h2>
+<div class="code-block"><div class="code-head"><span>Terminal</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-sh">cargo new --bin cookie-rust-demo
+cd cookie-rust-demo
+cargo add cookie-inspector-core@0.1.0</code></pre></div>
+<div class="code-block"><div class="code-head"><span>src/main.rs</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-rust">use cookie_inspector_core::{diagnose_issued, parse_set_cookie, DiagnosisContext, ParseContext};
+
+fn main() {
+    let field = &quot;sid=demo; HttpOnly; SameSite=None&quot;;
+    let cookie = parse_set_cookie(field, &amp;ParseContext::default()).unwrap();
+    for finding in diagnose_issued(&amp;cookie, &amp;DiagnosisContext::default()) {
+        if finding.rule_id == &quot;samesite-none-insecure&quot; {
+            println!(&quot;{}&quot;, finding.rule_id);
+        }
+    }
+}</code></pre></div>
+<div class="code-block"><div class="code-head"><span>実行</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-sh">cargo run</code></pre></div>
+<div class="code-block"><div class="code-head"><span>期待する出力</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-text">samesite-none-insecure</code></pre></div>
+<p>サイト間送信が必要な場合はHTTPSを使い、合成フィールドに ; Secure を追加して再実行します。この例は1つのルールだけを表示するため、修正後の出力なしはその指摘の解消を表し、全体の安全性を意味しません。</p></section>
+<section id="section-2"><h2>Node.js 24</h2>
+<div class="code-block"><div class="code-head"><span>Terminal</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-sh">mkdir cookie-node-demo
+cd cookie-node-demo
+npm init -y
+npm install @akito_tsukahara/cookie-inspector-wasm@0.1.0</code></pre></div>
+<div class="code-block"><div class="code-head"><span>check.mjs</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-js">import api from &#39;@akito_tsukahara/cookie-inspector-wasm&#39;;
+
+const report = JSON.parse(api.inspect(&#39;sid=demo; SameSite=None&#39;));
+for (const finding of report.findings) {
+  if (finding.rule === &#39;samesite-none-insecure&#39;) console.log(finding.rule);
+}</code></pre></div>
+<div class="code-block"><div class="code-head"><span>実行</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-sh">node check.mjs</code></pre></div>
+<div class="code-block"><div class="code-head"><span>期待する出力</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-text">samesite-none-insecure</code></pre></div>
+<p>サンプルに ; Secure を追加し再実行すると当該警告が消えます。ブラウザーへの保存・送信は別の観測で確認します。</p></section>
+<section id="section-3"><h2>ブラウザーモジュール</h2>
+<p>ビルドツールまたはimport mapで /web export を解決します。公開される /web/wasm の資産をモジュール横に index_bg.wasm として application/wasm で配信し、init 完了後に検査します。</p>
+<div class="code-block"><div class="code-head"><span>Browser ESM</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-js">import init, { inspect } from &#39;@akito_tsukahara/cookie-inspector-wasm/web&#39;;
+await init();
+const report = JSON.parse(inspect(&#39;sid=demo; SameSite=None&#39;));</code></pre></div>
+<ul class="links"><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/crates/wasm/README.md#browser-modules">ブラウザー導入と入力制限</a></li></ul></section>
+<section id="section-4"><h2>CLIで修正前後を比較</h2>
+<p>Rust 1.100以上・Cコンパイラ・CMakeを用意し、新規チェックアウトで実行します（POSIXシェル）。--url は発行元の文脈であり、ここではHTTP取得しません。</p>
+<div class="code-block"><div class="code-head"><span>Terminal</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-sh">git clone --branch v0.1.0 https://github.com/AkitoTsukahara/cookie-inspector.git cookie-cli-demo
+cd cookie-cli-demo
+cargo install --locked --path crates/cli
+mkdir cookie-demo &amp;&amp; cd cookie-demo
+printf &#39;%s\n&#39; &#39;sid=demo; HttpOnly; SameSite=None; Path=/&#39; &gt; before.txt
+cookie-inspector inspect before.txt --url https://example.org/login --evidence static --format snapshot &gt; before.json
+printf &#39;%s\n&#39; &#39;sid=demo; Secure; HttpOnly; SameSite=None; Path=/&#39; &gt; after.txt
+cookie-inspector inspect after.txt --url https://example.org/login --evidence static --fail-on high
+cookie-inspector inspect after.txt --url https://example.org/login --evidence static --format snapshot &gt; after.json
+cookie-inspector diff before.json after.json</code></pre></div>
+<p>2回目の終了コードは0、差分では samesite-none-insecure の解消を確認します。サイト間送信の注記やUNKNOWNは残り得ます。スナップショットは非公開で管理してください。</p></section>
+<nav class="pagination" aria-label="前後のページ"><a rel="prev" href="../index.html">前へ：インストール</a><a rel="next" href="../configuration/index.html">次へ：設定と根拠</a></nav></main>
+<aside class="toc"><nav aria-label="このページの内容"><div class="nav-title">このページの内容</div><ul><li><a href="#section-1">Rust（新規プロジェクト）</a></li><li><a href="#section-2">Node.js 24</a></li><li><a href="#section-3">ブラウザーモジュール</a></li><li><a href="#section-4">CLIで修正前後を比較</a></li></ul></nav></aside></div>
+<footer><a href="../../../index.html?lang=ja">Cookie Inspector</a><span>MITライセンス</span><a href="https://github.com/AkitoTsukahara/cookie-inspector/issues/new/choose">フィードバック</a></footer>
+</body></html>

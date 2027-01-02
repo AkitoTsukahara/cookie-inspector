@@ -2,7 +2,7 @@
 
 Inspect HTTP `Set-Cookie` headers in Rust, JavaScript or TypeScript. Catch missing attributes, check a cookie against your application policy, and compare observations across releases.
 
-[crates.io](https://crates.io/crates/cookie-inspector-core/0.1.0) · [npm](https://www.npmjs.com/package/@akito_tsukahara/cookie-inspector-wasm) · [docs.rs](https://docs.rs/cookie-inspector-core/0.1.0/cookie_inspector_core/) · [GitHub downloads](https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/v0.1.0) · [Interactive guide](https://akitotsukahara.github.io/cookie-inspector/?lang=en) · [日本語](README.ja.md) · [Core examples](crates/core/README.md) · [CLI quickstart](QUICKSTART.md)
+**[Documentation (installation, quickstart, configuration and usage)](https://akitotsukahara.github.io/cookie-inspector/docs/)** · [crates.io](https://crates.io/crates/cookie-inspector-core/0.1.0) · [npm](https://www.npmjs.com/package/@akito_tsukahara/cookie-inspector-wasm) · [docs.rs](https://docs.rs/cookie-inspector-core/0.1.0/cookie_inspector_core/) · [GitHub downloads](https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/v0.1.0) · [Interactive guide](https://akitotsukahara.github.io/cookie-inspector/?lang=en) · [日本語](README.ja.md) · [Core examples](crates/core/README.md) · [CLI quickstart](QUICKSTART.md)
 
 [Rust](#rust) · [JavaScript / TypeScript](#javascript-and-typescript)
 

@@ -1,0 +1,1010 @@
+{
+  "name": "Cookie Inspector",
+  "version": "0.1.0",
+  "repo": "https://github.com/AkitoTsukahara/cookie-inspector",
+  "release": "https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/v0.1.0",
+  "langs": {
+    "en": [
+      {
+        "id": "",
+        "title": "Installation",
+        "lead": "Inspect Set-Cookie attributes, application policies and changes without retaining cookie values in parsed metadata. Choose the supported interface for the job.",
+        "sections": [
+          {
+            "title": "Choose your interface",
+            "blocks": [
+              {
+                "type": "table",
+                "head": [
+                  "Interface",
+                  "Use it for",
+                  "Availability"
+                ],
+                "rows": [
+                  [
+                    "Rust",
+                    "Parsing, issued diagnostics, policy, lifecycle and inventory",
+                    "crates.io; Rust 1.100+; no default external dependencies."
+                  ],
+                  [
+                    "Node.js / TypeScript",
+                    "Local Wasm inspection and report comparison",
+                    "npm; Node.js 24 tested, no Rust installation needed."
+                  ],
+                  [
+                    "Browser Wasm",
+                    "Inspect supplied data (not the cookie jar)",
+                    "npm /web export; tested Chromium; asset and initialization required."
+                  ],
+                  [
+                    "CLI",
+                    "Inspect input, policy, snapshot diff and CI",
+                    "Source build; Rust 1.100+, C toolchain, CMake. Native archives are platform-specific candidates."
+                  ],
+                  [
+                    "IntelliJ IDEA",
+                    "Static diagnostics and local report viewing",
+                    "Preview/source build. Marketplace submission pending."
+                  ]
+                ]
+              },
+              {
+                "type": "p",
+                "text": "The library cannot inspect a live browser's cookie jar. A static header and actual issued, stored or sent observations are different evidence. CLI --fetch makes an explicit GET to an authorized endpoint; do not use it for the offline examples."
+              }
+            ]
+          },
+          {
+            "title": "Install the published libraries",
+            "blocks": [
+              {
+                "type": "code",
+                "label": "Rust",
+                "lang": "sh",
+                "code": "cargo add cookie-inspector-core@0.1.0"
+              },
+              {
+                "type": "code",
+                "label": "Node.js / browser build tool",
+                "lang": "sh",
+                "code": "npm install @akito_tsukahara/cookie-inspector-wasm@0.1.0"
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://crates.io/crates/cookie-inspector-core/0.1.0",
+                    "crates.io"
+                  ],
+                  [
+                    "https://www.npmjs.com/package/@akito_tsukahara/cookie-inspector-wasm",
+                    "npm"
+                  ],
+                  [
+                    "https://docs.rs/cookie-inspector-core/0.1.0/cookie_inspector_core/",
+                    "Rust API"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/crates/wasm/README.md",
+                    "ESM, CommonJS and browser guide"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "title": "CLI and IDE preview",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "The published core crate is not the standalone CLI. Use a trusted checkout to build the CLI, or follow the current archive guide for the exact OS/CPU and verified distribution status. Do not use an unverified archive. The IDE helper and standalone CLI are separate."
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/QUICKSTART.md",
+                    "Build CLI and compare a fix"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/docs/CLI-ARCHIVE.md",
+                    "CLI archive verification and recovery"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/ide/README.md",
+                    "IDE build, compatibility and setup"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/UPGRADING.md",
+                    "Updates and recovery"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/v0.1.0",
+                    "Release assets"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Updates",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "Keep the library, JS declarations, Wasm and lock files on compatible versions. Test in a clean project before upgrading. If an older release note describes a Git dependency, follow the current published-package instructions above. The original release assets remain unchanged."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "quickstart",
+        "title": "Quickstart",
+        "lead": "Catch one missing attribute, make a change, and verify the specific warning disappears. All samples use synthetic input.",
+        "sections": [
+          {
+            "title": "Rust (fresh project)",
+            "blocks": [
+              {
+                "type": "code",
+                "label": "Terminal",
+                "lang": "sh",
+                "code": "cargo new --bin cookie-rust-demo\ncd cookie-rust-demo\ncargo add cookie-inspector-core@0.1.0"
+              },
+              {
+                "type": "code",
+                "label": "src/main.rs",
+                "lang": "rust",
+                "code": "use cookie_inspector_core::{diagnose_issued, parse_set_cookie, DiagnosisContext, ParseContext};\n\nfn main() {\n    let field = \"sid=demo; HttpOnly; SameSite=None\";\n    let cookie = parse_set_cookie(field, &ParseContext::default()).unwrap();\n    for finding in diagnose_issued(&cookie, &DiagnosisContext::default()) {\n        if finding.rule_id == \"samesite-none-insecure\" {\n            println!(\"{}\", finding.rule_id);\n        }\n    }\n}"
+              },
+              {
+                "type": "code",
+                "label": "Run",
+                "lang": "sh",
+                "code": "cargo run"
+              },
+              {
+                "type": "code",
+                "label": "Expected output",
+                "lang": "text",
+                "code": "samesite-none-insecure"
+              },
+              {
+                "type": "p",
+                "text": "If cross-site access is intended, use HTTPS and add ; Secure to the synthetic field. Run again. This example filters one rule, so no output means that rule disappeared, not that every property is secure."
+              }
+            ]
+          },
+          {
+            "title": "Node.js 24",
+            "blocks": [
+              {
+                "type": "code",
+                "label": "Terminal",
+                "lang": "sh",
+                "code": "mkdir cookie-node-demo\ncd cookie-node-demo\nnpm init -y\nnpm install @akito_tsukahara/cookie-inspector-wasm@0.1.0"
+              },
+              {
+                "type": "code",
+                "label": "check.mjs",
+                "lang": "js",
+                "code": "import api from '@akito_tsukahara/cookie-inspector-wasm';\n\nconst report = JSON.parse(api.inspect('sid=demo; SameSite=None'));\nfor (const finding of report.findings) {\n  if (finding.rule === 'samesite-none-insecure') console.log(finding.rule);\n}"
+              },
+              {
+                "type": "code",
+                "label": "Run",
+                "lang": "sh",
+                "code": "node check.mjs"
+              },
+              {
+                "type": "code",
+                "label": "Expected output",
+                "lang": "text",
+                "code": "samesite-none-insecure"
+              },
+              {
+                "type": "p",
+                "text": "Add ; Secure to the sample and rerun. The specific warning should disappear. Use browser observations to verify storage and sending."
+              }
+            ]
+          },
+          {
+            "title": "Browser module",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "Use a build tool or import map to resolve the /web export. Serve the exported /web/wasm asset beside the module as index_bg.wasm with application/wasm. Wait for init before inspection."
+              },
+              {
+                "type": "code",
+                "label": "Browser ESM",
+                "lang": "js",
+                "code": "import init, { inspect } from '@akito_tsukahara/cookie-inspector-wasm/web';\nawait init();\nconst report = JSON.parse(inspect('sid=demo; SameSite=None'));"
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/crates/wasm/README.md#browser-modules",
+                    "Browser setup and input limits"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "title": "CLI: compare before and after",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "Use a fresh checkout with Rust 1.100+, C compiler and CMake. These POSIX commands install the CLI, then inspect only synthetic local files; --url supplies context, not a fetch."
+              },
+              {
+                "type": "code",
+                "label": "Terminal",
+                "lang": "sh",
+                "code": "git clone --branch v0.1.0 https://github.com/AkitoTsukahara/cookie-inspector.git cookie-cli-demo\ncd cookie-cli-demo\ncargo install --locked --path crates/cli\nmkdir cookie-demo && cd cookie-demo\nprintf '%s\\n' 'sid=demo; HttpOnly; SameSite=None; Path=/' > before.txt\ncookie-inspector inspect before.txt --url https://example.org/login --evidence static --format snapshot > before.json\nprintf '%s\\n' 'sid=demo; Secure; HttpOnly; SameSite=None; Path=/' > after.txt\ncookie-inspector inspect after.txt --url https://example.org/login --evidence static --fail-on high\ncookie-inspector inspect after.txt --url https://example.org/login --evidence static --format snapshot > after.json\ncookie-inspector diff before.json after.json"
+              },
+              {
+                "type": "p",
+                "text": "Expect exit 0 for the second check and a resolved samesite-none-insecure rule in the comparison. A note about cross-site use or UNKNOWN may remain. Keep snapshots private."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "configuration",
+        "title": "Configuration & evidence",
+        "lead": "Specify what your application requires, and what evidence the inspection has. Do not confuse a policy with a browser observation.",
+        "sections": [
+          {
+            "title": "Define the policy",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "Use a reviewed cookie policy to declare purposes such as session and required attributes, rather than infer a purpose from a cookie name. Rust supports policy evaluation, and CLI/IDE can load a policy file. Use discovery for review and report-only to compare without modifying responses."
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/crates/core/README.md#evaluate-an-approved-policy",
+                    "Rust policy example"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/fixtures/policy.toml",
+                    "Sample policy TOML"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/crates/cli/README.md#policy-and-ci",
+                    "Policy and CI options"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Evidence and privacy",
+            "blocks": [
+              {
+                "type": "table",
+                "head": [
+                  "Evidence",
+                  "What it establishes"
+                ],
+                "rows": [
+                  [
+                    "Static",
+                    "Attributes in supplied source or file only."
+                  ],
+                  [
+                    "Issued",
+                    "A recorded server response contained that field."
+                  ],
+                  [
+                    "Stored",
+                    "A recorded browser storage observation."
+                  ],
+                  [
+                    "Sent",
+                    "An observed request containing the relevant cookie."
+                  ],
+                  [
+                    "UNKNOWN",
+                    "A prerequisite or required piece of evidence is missing."
+                  ]
+                ]
+              },
+              {
+                "type": "p",
+                "text": "Each Set-Cookie field is separate; do not split an Expires date on commas. Never log real fields, values, value hashes or identifiers. Cookie names, domains and paths can still reveal application information."
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/docs/LIFECYCLE.md",
+                    "Lifecycle evidence"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/PRIVACY.md",
+                    "Data handling"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "title": "IDE policy",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "The nearest cookie-inspector.toml replaces its parent up to the content root. A broken policy stops policy evaluation; source-level inspection does not correlate multiple response fields."
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/ide/README.md",
+                    "IDE policy and report viewing"
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "usage",
+        "title": "Feature guides",
+        "lead": "Pick the problem you need to solve. The interface guides explain the input formats, limits and APIs.",
+        "sections": [
+          {
+            "title": "Check issued attributes",
+            "blocks": [
+              {
+                "type": "table",
+                "head": [
+                  "Finding example",
+                  "Why review it",
+                  "What to do"
+                ],
+                "rows": [
+                  [
+                    "samesite-none-insecure",
+                    "SameSite=None without Secure",
+                    "For intended cross-site use, serve HTTPS and add Secure; otherwise review the SameSite design."
+                  ],
+                  [
+                    "httponly-missing",
+                    "Script access to a cookie requiring HttpOnly",
+                    "Review purpose and use HttpOnly for cookies not intended for script access."
+                  ],
+                  [
+                    "scope-collision",
+                    "Same name / overlapping scope observations",
+                    "Review host and path with complete context; do not infer identity from name alone."
+                  ]
+                ]
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/docs/RULES.md",
+                    "Rule IDs and default severity"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/docs/DIAGNOSTICS.md",
+                    "Diagnostic meaning and exceptions"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Track login and logout",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "Record issuance, storage and transmission separately. Compare comparable scopes and versions. A deletion directive does not prove the browser removed it or the session was invalidated."
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/docs/LIFECYCLE.md",
+                    "Lifecycle input and interpretation"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/crates/observe/README.md",
+                    "Observation adapters"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/crates/core/README.md#compare-inventories",
+                    "Compare inventories"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Use CI and IDE reports",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "Use CLI snapshot and diff reports with the same scopes and policy. Inspect the completeness and decision fields, not only the presence of findings. Enable the IDE inspection Security → Cookie attributes and policy. A CLI report can correlate fields the IDE checks individually."
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/crates/cli/README.md#ci-gates",
+                    "CLI gates and exit codes"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/ide/README.md",
+                    "IDE and report viewer"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/crates/wasm/README.md#api-and-input-limits",
+                    "Wasm API and limits"
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "reference",
+        "title": "Reference & troubleshooting",
+        "lead": "Treat incomplete or unverified observations as unknown. Use synthetic samples for reproducible reports.",
+        "sections": [
+          {
+            "title": "Common problems",
+            "blocks": [
+              {
+                "type": "list",
+                "items": [
+                  "No samesite-none-insecure: confirm the sample still has SameSite=None without Secure and uses the correct version; the quickstart filters only that rule.",
+                  "Wasm fails to initialize: check the module path, matching asset, MIME type and supported runtime. Do not mix versions.",
+                  "CLI command missing: the core crate does not install a CLI. Confirm the source install, PATH or exact executable path.",
+                  "IDE UNKNOWN: verify the supported OS/CPU, local helper, project scope, policy and input limits. Do not assume a successful browser observation.",
+                  "Comparison cannot classify a change: check scope, policy/schema versions and completeness of input; inspect the reason."
+                ]
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/UPGRADING.md",
+                    "Installation and rollback"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/docs/DIAGNOSTICS.md",
+                    "Diagnostics"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/docs/RULES.md",
+                    "Rule reference"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/SUPPORT.md",
+                    "Support"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/issues/new/choose",
+                    "Report an issue (no real headers)"
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "ja": [
+      {
+        "id": "",
+        "title": "インストール",
+        "lead": "Set-Cookieの属性、アプリ固有ポリシー、変更差分を、Cookie値を解析済みメタデータに残さず検査します。用途に応じて経路を選びます。",
+        "sections": [
+          {
+            "title": "利用経路を選ぶ",
+            "blocks": [
+              {
+                "type": "table",
+                "head": [
+                  "経路",
+                  "用途",
+                  "導入状況"
+                ],
+                "rows": [
+                  [
+                    "Rust",
+                    "解析・発行の診断・ポリシー・ライフサイクル・集計",
+                    "crates.io。Rust 1.100以上、既定の外部依存なし。"
+                  ],
+                  [
+                    "Node.js / TypeScript",
+                    "ローカルWasm検査・レポート比較",
+                    "npm。Node.js 24で検証、Rust不要。"
+                  ],
+                  [
+                    "ブラウザーWasm",
+                    "渡したデータの検査（Cookie jarは参照しない）",
+                    "npm /web export。Chromiumで検証、資産配置と初期化が必要。"
+                  ],
+                  [
+                    "CLI",
+                    "入力検査・ポリシー・差分・CI",
+                    "ソースビルド。Rust 1.100以上・Cツールチェーン・CMake。アーカイブはOS/CPUごとの候補。"
+                  ],
+                  [
+                    "IntelliJ IDEA",
+                    "静的診断・ローカルレポート閲覧",
+                    "プレビュー・ソースビルド。Marketplace審査中。"
+                  ]
+                ]
+              },
+              {
+                "type": "p",
+                "text": "ライブラリはブラウザーのCookie jarを読みません。静的ヘッダーと実際の発行・保存・送信は異なる根拠です。CLIの --fetch は明示的に許可済み宛先へのGETを行います。オフライン例には使いません。"
+              }
+            ]
+          },
+          {
+            "title": "公開ライブラリを導入",
+            "blocks": [
+              {
+                "type": "code",
+                "label": "Rust",
+                "lang": "sh",
+                "code": "cargo add cookie-inspector-core@0.1.0"
+              },
+              {
+                "type": "code",
+                "label": "Node.js / ブラウザーのビルドツール",
+                "lang": "sh",
+                "code": "npm install @akito_tsukahara/cookie-inspector-wasm@0.1.0"
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://crates.io/crates/cookie-inspector-core/0.1.0",
+                    "crates.io"
+                  ],
+                  [
+                    "https://www.npmjs.com/package/@akito_tsukahara/cookie-inspector-wasm",
+                    "npm"
+                  ],
+                  [
+                    "https://docs.rs/cookie-inspector-core/0.1.0/cookie_inspector_core/",
+                    "Rust API"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/crates/wasm/README.md",
+                    "ESM・CommonJS・ブラウザー"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "title": "CLIとIDEプレビュー",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "公開コアクレートは独立CLIではありません。信頼済みのソースからビルドするか、ガイドの対象OS・CPU・検証状況を確認してアーカイブを選んでください。未検証のアーカイブは利用しないでください。IDE同梱ヘルパーとは別物です。"
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/QUICKSTART.ja.md",
+                    "CLIをビルドして比較"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/docs/CLI-ARCHIVE.md",
+                    "CLIアーカイブの照合・復旧"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/ide/README.md",
+                    "IDEの互換性・設定"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/UPGRADING.md",
+                    "更新と復旧"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/v0.1.0",
+                    "リリース配布物"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "title": "更新",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "ライブラリ・JS型定義・Wasm・ロックファイルの版を揃え、更新は新しいプロジェクトで検証します。古いリリースノートのGit依存の案内より、上記の現行公開パッケージを優先してください。元の配布物は変更しません。"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "quickstart",
+        "title": "クイックスタート",
+        "lead": "属性の指定漏れを1件検出し、修正してその警告が消えることを確認します。すべて合成入力です。",
+        "sections": [
+          {
+            "title": "Rust（新規プロジェクト）",
+            "blocks": [
+              {
+                "type": "code",
+                "label": "Terminal",
+                "lang": "sh",
+                "code": "cargo new --bin cookie-rust-demo\ncd cookie-rust-demo\ncargo add cookie-inspector-core@0.1.0"
+              },
+              {
+                "type": "code",
+                "label": "src/main.rs",
+                "lang": "rust",
+                "code": "use cookie_inspector_core::{diagnose_issued, parse_set_cookie, DiagnosisContext, ParseContext};\n\nfn main() {\n    let field = \"sid=demo; HttpOnly; SameSite=None\";\n    let cookie = parse_set_cookie(field, &ParseContext::default()).unwrap();\n    for finding in diagnose_issued(&cookie, &DiagnosisContext::default()) {\n        if finding.rule_id == \"samesite-none-insecure\" {\n            println!(\"{}\", finding.rule_id);\n        }\n    }\n}"
+              },
+              {
+                "type": "code",
+                "label": "実行",
+                "lang": "sh",
+                "code": "cargo run"
+              },
+              {
+                "type": "code",
+                "label": "期待する出力",
+                "lang": "text",
+                "code": "samesite-none-insecure"
+              },
+              {
+                "type": "p",
+                "text": "サイト間送信が必要な場合はHTTPSを使い、合成フィールドに ; Secure を追加して再実行します。この例は1つのルールだけを表示するため、修正後の出力なしはその指摘の解消を表し、全体の安全性を意味しません。"
+              }
+            ]
+          },
+          {
+            "title": "Node.js 24",
+            "blocks": [
+              {
+                "type": "code",
+                "label": "Terminal",
+                "lang": "sh",
+                "code": "mkdir cookie-node-demo\ncd cookie-node-demo\nnpm init -y\nnpm install @akito_tsukahara/cookie-inspector-wasm@0.1.0"
+              },
+              {
+                "type": "code",
+                "label": "check.mjs",
+                "lang": "js",
+                "code": "import api from '@akito_tsukahara/cookie-inspector-wasm';\n\nconst report = JSON.parse(api.inspect('sid=demo; SameSite=None'));\nfor (const finding of report.findings) {\n  if (finding.rule === 'samesite-none-insecure') console.log(finding.rule);\n}"
+              },
+              {
+                "type": "code",
+                "label": "実行",
+                "lang": "sh",
+                "code": "node check.mjs"
+              },
+              {
+                "type": "code",
+                "label": "期待する出力",
+                "lang": "text",
+                "code": "samesite-none-insecure"
+              },
+              {
+                "type": "p",
+                "text": "サンプルに ; Secure を追加し再実行すると当該警告が消えます。ブラウザーへの保存・送信は別の観測で確認します。"
+              }
+            ]
+          },
+          {
+            "title": "ブラウザーモジュール",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "ビルドツールまたはimport mapで /web export を解決します。公開される /web/wasm の資産をモジュール横に index_bg.wasm として application/wasm で配信し、init 完了後に検査します。"
+              },
+              {
+                "type": "code",
+                "label": "Browser ESM",
+                "lang": "js",
+                "code": "import init, { inspect } from '@akito_tsukahara/cookie-inspector-wasm/web';\nawait init();\nconst report = JSON.parse(inspect('sid=demo; SameSite=None'));"
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/crates/wasm/README.md#browser-modules",
+                    "ブラウザー導入と入力制限"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "title": "CLIで修正前後を比較",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "Rust 1.100以上・Cコンパイラ・CMakeを用意し、新規チェックアウトで実行します（POSIXシェル）。--url は発行元の文脈であり、ここではHTTP取得しません。"
+              },
+              {
+                "type": "code",
+                "label": "Terminal",
+                "lang": "sh",
+                "code": "git clone --branch v0.1.0 https://github.com/AkitoTsukahara/cookie-inspector.git cookie-cli-demo\ncd cookie-cli-demo\ncargo install --locked --path crates/cli\nmkdir cookie-demo && cd cookie-demo\nprintf '%s\\n' 'sid=demo; HttpOnly; SameSite=None; Path=/' > before.txt\ncookie-inspector inspect before.txt --url https://example.org/login --evidence static --format snapshot > before.json\nprintf '%s\\n' 'sid=demo; Secure; HttpOnly; SameSite=None; Path=/' > after.txt\ncookie-inspector inspect after.txt --url https://example.org/login --evidence static --fail-on high\ncookie-inspector inspect after.txt --url https://example.org/login --evidence static --format snapshot > after.json\ncookie-inspector diff before.json after.json"
+              },
+              {
+                "type": "p",
+                "text": "2回目の終了コードは0、差分では samesite-none-insecure の解消を確認します。サイト間送信の注記やUNKNOWNは残り得ます。スナップショットは非公開で管理してください。"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "configuration",
+        "title": "設定と根拠",
+        "lead": "アプリの要件と、どの観測根拠から検査したかを明示します。ポリシーとブラウザー観測を混同しません。",
+        "sections": [
+          {
+            "title": "ポリシーを定義",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "名前からCookieの用途を断定せず、レビュー済みのポリシーでsession等の用途と必要属性を宣言します。Rustのポリシー評価と、CLI/IDEの設定ファイル入力を使えます。Discoveryでレビューし、ReportOnlyで応答を書き換えず比較します。"
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/crates/core/README.md#evaluate-an-approved-policy",
+                    "Rustポリシーの例"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/fixtures/policy.toml",
+                    "ポリシーTOMLサンプル"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/crates/cli/README.md#policy-and-ci",
+                    "ポリシー・CI"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "title": "観測根拠とプライバシー",
+            "blocks": [
+              {
+                "type": "table",
+                "head": [
+                  "根拠",
+                  "確認できること"
+                ],
+                "rows": [
+                  [
+                    "Static",
+                    "渡したソース・ファイル内の属性のみ。"
+                  ],
+                  [
+                    "Issued",
+                    "記録した応答に含まれたフィールド。"
+                  ],
+                  [
+                    "Stored",
+                    "記録したブラウザー保存観測。"
+                  ],
+                  [
+                    "Sent",
+                    "記録したリクエストでの送信観測。"
+                  ],
+                  [
+                    "UNKNOWN",
+                    "前提または必要な根拠が不足。"
+                  ]
+                ]
+              },
+              {
+                "type": "p",
+                "text": "Set-Cookieフィールドを1行ずつ扱い、Expiresの日付のカンマで分割しません。生のフィールド、値、値のハッシュをログに出さないでください。名前・ドメイン・パスも機密になり得ます。"
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/docs/LIFECYCLE.md",
+                    "ライフサイクルの根拠"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/PRIVACY.md",
+                    "データの取り扱い"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "title": "IDEの設定",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "最寄りの cookie-inspector.toml がコンテンツルートまでの親設定を置き換えます。設定エラー時はポリシー評価を停止します。ソース検査は複数フィールドの相関を行いません。"
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/ide/README.md",
+                    "IDEのポリシー・レポート閲覧"
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "usage",
+        "title": "機能別ガイド",
+        "lead": "利用目的を選び、各インターフェースの詳細ガイドで入力形式・制限・APIを確認します。",
+        "sections": [
+          {
+            "title": "発行属性を検査",
+            "blocks": [
+              {
+                "type": "table",
+                "head": [
+                  "指摘例",
+                  "確認理由",
+                  "対処の考え方"
+                ],
+                "rows": [
+                  [
+                    "samesite-none-insecure",
+                    "SameSite=None に Secure がない",
+                    "サイト間送信が必要ならHTTPSとSecure、そうでなければSameSite設計を見直す。"
+                  ],
+                  [
+                    "httponly-missing",
+                    "HttpOnlyが必要なCookieのスクリプトアクセス",
+                    "用途を確認し、スクリプトで読む必要がなければHttpOnlyを付与。"
+                  ],
+                  [
+                    "scope-collision",
+                    "同名のCookie・スコープの衝突",
+                    "完全な文脈でホスト・パスを確認し、名前だけで同一と断定しない。"
+                  ]
+                ]
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/docs/RULES.md",
+                    "ルールIDと既定重大度"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/docs/DIAGNOSTICS.md",
+                    "診断・例外の読み方"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "title": "ログインからログアウトを追跡",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "発行・保存・送信を区別して観測。比較可能な範囲と版の結果を比べます。削除指示だけでブラウザーからの削除やセッション無効化を保証できません。"
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/docs/LIFECYCLE.md",
+                    "ライフサイクルの形式と解釈"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/crates/observe/README.md",
+                    "観測アダプター"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/crates/core/README.md#compare-inventories",
+                    "インベントリの比較"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "title": "CIとIDEレポート",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "同じ対象・ポリシーのCLIスナップショットと差分を使い、指摘の有無だけでなく完全性・判定を確認します。IDEでは Security → Cookie attributes and policy を有効化し、複数フィールドの相関はCLIで確認します。"
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/crates/cli/README.md#ci-gates",
+                    "CLIゲート・終了コード"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/ide/README.md",
+                    "IDEとレポート閲覧"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/crates/wasm/README.md#api-and-input-limits",
+                    "Wasm APIと制限"
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "reference",
+        "title": "リファレンス・トラブル対応",
+        "lead": "不完全・未検証の観測を判定不能として扱います。再現例には合成データのみ使用します。",
+        "sections": [
+          {
+            "title": "うまくいかないとき",
+            "blocks": [
+              {
+                "type": "list",
+                "items": [
+                  "警告が出ない：サンプルがSameSite=NoneかつSecure未指定で、対応版を使っているか確認。この例は1ルールに絞っています。",
+                  "Wasmの初期化エラー：モジュールパス、同版の資産、MIME、対応環境を確認。版を混在させない。",
+                  "CLIがない：コアクレートとは別。ソース導入、PATH、実行ファイルのパスを確認。",
+                  "IDEがUNKNOWN：対応OS/CPU、ローカルヘルパー、対象範囲、設定、入力上限を確認。ブラウザー観測の成功とはみなさない。",
+                  "比較できない：観測範囲、ポリシー・スキーマ版、入力の完全性と比較不能理由を確認。"
+                ]
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/UPGRADING.md",
+                    "導入と復旧"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/docs/DIAGNOSTICS.md",
+                    "診断"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/docs/RULES.md",
+                    "ルール一覧"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/SUPPORT.md",
+                    "サポート"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/issues/new/choose",
+                    "Issueで報告（実ヘッダー禁止）"
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,35 @@
+<!doctype html>
+<!-- Generated from docs/user-guide/content.json by scripts/render-user-docs.cjs. Edit source, then regenerate. -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="アプリの要件と、どの観測根拠から検査したかを明示します。ポリシーとブラウザー観測を混同しません。">
+<title>設定と根拠 · Cookie Inspector ドキュメント</title>
+<link rel="stylesheet" href="../../docs.css">
+<script defer src="../../docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">本文へ移動</a>
+<header class="top"><div class="top-inner"><a class="brand" href="../../../index.html?lang=ja">Cookie Inspector</a><span class="version">v0.1.0</span><nav aria-label="プロジェクト"><a href="../index.html">ドキュメント</a><a href="https://github.com/AkitoTsukahara/cookie-inspector">GitHub</a><a lang="en" hreflang="en" href="../../configuration/index.html">English</a></nav></div></header>
+<div class="layout">
+<aside class="sidebar"><nav aria-label="ドキュメントナビゲーション">
+<div class="nav-title">はじめに</div><ul><li><a href="../index.html">インストール</a></li><li><a href="../quickstart/index.html">クイックスタート</a></li><li><a href="index.html" aria-current="page">設定と根拠</a></li></ul>
+<div class="nav-title">利用・リファレンス</div><ul><li><a href="../usage/index.html">機能別ガイド</a></li><li><a href="../reference/index.html">リファレンス・トラブル対応</a></li></ul>
+<div class="nav-title">プロジェクト</div><ul><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/v0.1.0">配布物</a></li><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/SUPPORT.md">サポート</a></li><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/SECURITY.md">セキュリティ報告</a></li><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/PRIVACY.md">プライバシー</a></li></ul>
+</nav></aside>
+<main id="main"><div class="breadcrumb">ドキュメント / v0.1.0</div><h1>設定と根拠</h1><p class="lead">アプリの要件と、どの観測根拠から検査したかを明示します。ポリシーとブラウザー観測を混同しません。</p>
+<section id="section-1"><h2>ポリシーを定義</h2>
+<p>名前からCookieの用途を断定せず、レビュー済みのポリシーでsession等の用途と必要属性を宣言します。Rustのポリシー評価と、CLI/IDEの設定ファイル入力を使えます。Discoveryでレビューし、ReportOnlyで応答を書き換えず比較します。</p>
+<ul class="links"><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/crates/core/README.md#evaluate-an-approved-policy">Rustポリシーの例</a></li><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/fixtures/policy.toml">ポリシーTOMLサンプル</a></li><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/crates/cli/README.md#policy-and-ci">ポリシー・CI</a></li></ul></section>
+<section id="section-2"><h2>観測根拠とプライバシー</h2>
+<div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">根拠</th><th scope="col">確認できること</th></tr></thead><tbody><tr><th scope="row">Static</th><td>渡したソース・ファイル内の属性のみ。</td></tr><tr><th scope="row">Issued</th><td>記録した応答に含まれたフィールド。</td></tr><tr><th scope="row">Stored</th><td>記録したブラウザー保存観測。</td></tr><tr><th scope="row">Sent</th><td>記録したリクエストでの送信観測。</td></tr><tr><th scope="row">UNKNOWN</th><td>前提または必要な根拠が不足。</td></tr></tbody></table></div>
+<p>Set-Cookieフィールドを1行ずつ扱い、Expiresの日付のカンマで分割しません。生のフィールド、値、値のハッシュをログに出さないでください。名前・ドメイン・パスも機密になり得ます。</p>
+<ul class="links"><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/docs/LIFECYCLE.md">ライフサイクルの根拠</a></li><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/PRIVACY.md">データの取り扱い</a></li></ul></section>
+<section id="section-3"><h2>IDEの設定</h2>
+<p>最寄りの cookie-inspector.toml がコンテンツルートまでの親設定を置き換えます。設定エラー時はポリシー評価を停止します。ソース検査は複数フィールドの相関を行いません。</p>
+<ul class="links"><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/ide/README.md">IDEのポリシー・レポート閲覧</a></li></ul></section>
+<nav class="pagination" aria-label="前後のページ"><a rel="prev" href="../quickstart/index.html">前へ：クイックスタート</a><a rel="next" href="../usage/index.html">次へ：機能別ガイド</a></nav></main>
+<aside class="toc"><nav aria-label="このページの内容"><div class="nav-title">このページの内容</div><ul><li><a href="#section-1">ポリシーを定義</a></li><li><a href="#section-2">観測根拠とプライバシー</a></li><li><a href="#section-3">IDEの設定</a></li></ul></nav></aside></div>
+<footer><a href="../../../index.html?lang=ja">Cookie Inspector</a><span>MITライセンス</span><a href="https://github.com/AkitoTsukahara/cookie-inspector/issues/new/choose">フィードバック</a></footer>
+</body></html>
