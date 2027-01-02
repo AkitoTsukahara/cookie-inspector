@@ -454,6 +454,679 @@
                 ]
               }
             ]
+          },
+          {
+            "id": "detailed-guides",
+            "title": "Detailed guides",
+            "blocks": [
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "../rules/index.html",
+                    "Diagnostic rule reference"
+                  ],
+                  [
+                    "../cookie-cookbook/index.html",
+                    "Cookie protection cookbook"
+                  ],
+                  [
+                    "../policy-lifecycle-ci/index.html",
+                    "Policy, lifecycle and CI cookbook"
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "rules",
+        "title": "Diagnostic rule reference",
+        "lead": "All current rule IDs, default severities, deletion applicability, cause and remediation. Rules describe evidence, not complete cookie security.",
+        "sections": [
+          {
+            "id": "interpretation",
+            "title": "Read rule results",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "Violation, note, not_applicable, ok and unknown are distinct. Absence of a finding is not proof of a pass. A predicted browser rejection is not an observed storage/send result. For confirmed deletions, issue-only requirements do not apply, but prefix/scope and SameSite=None rejection rules may remain."
+              }
+            ]
+          },
+          {
+            "id": "flags",
+            "title": "Transport and script access",
+            "blocks": [
+              {
+                "type": "table",
+                "head": [
+                  "Rule ID",
+                  "Default / applicability",
+                  "Why it appears",
+                  "What to review"
+                ],
+                "rows": [
+                  [
+                    "secure-missing",
+                    "Medium / issuance only",
+                    "HTTPS without Secure (unknown if scheme missing); session/auth-refresh violation is High.",
+                    "Add Secure and use HTTPS."
+                  ],
+                  [
+                    "issued-over-insecure",
+                    "Medium / deletion also evaluated",
+                    "Declared issued scheme HTTP, including loopback.",
+                    "Issue over HTTPS."
+                  ],
+                  [
+                    "secure-over-http",
+                    "Medium / deletion also evaluated",
+                    "Secure issued over HTTP; localhost or unknown host is browser-dependent UNKNOWN.",
+                    "Switch to HTTPS; verify storage/delivery."
+                  ],
+                  [
+                    "httponly-missing",
+                    "High / issuance only",
+                    "Declared session/auth-refresh without HttpOnly; undeclared purpose yields UNKNOWN.",
+                    "Add HttpOnly when scripts need no access; declare purpose."
+                  ],
+                  [
+                    "samesite-absent",
+                    "Low / issuance only",
+                    "No explicit SameSite attribute.",
+                    "Select Strict/Lax/None after testing the intended flow."
+                  ],
+                  [
+                    "samesite-invalid",
+                    "Medium / deletion also evaluated",
+                    "An invalid SameSite attribute, even when another is valid.",
+                    "Use a single valid explicit SameSite."
+                  ],
+                  [
+                    "samesite-none",
+                    "Info / issuance only",
+                    "Effective SameSite=None; informational note, not a violation by itself.",
+                    "Confirm cross-site requirement; keep Secure."
+                  ],
+                  [
+                    "samesite-none-insecure",
+                    "High / deletion also evaluated",
+                    "Effective SameSite=None without Secure; predicted acceptance failure.",
+                    "Add Secure; confirm actual browser behavior."
+                  ],
+                  [
+                    "partitioned-insecure",
+                    "Low / deletion also evaluated",
+                    "Partitioned without Secure.",
+                    "Add Secure; observe partition scope separately."
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "id": "scope",
+            "title": "Domain, Path and collisions",
+            "blocks": [
+              {
+                "type": "table",
+                "head": [
+                  "Rule ID",
+                  "Default / applicability",
+                  "Why it appears",
+                  "What to review"
+                ],
+                "rows": [
+                  [
+                    "domain-broad",
+                    "Low / deletion also evaluated",
+                    "A parent domain broadens scope; session/auth-refresh becomes Medium.",
+                    "Omit Domain unless sharing is required."
+                  ],
+                  [
+                    "domain-present",
+                    "Low / deletion also evaluated",
+                    "Declared session/auth-refresh has a Domain.",
+                    "Prefer host-only unless sharing is deliberate."
+                  ],
+                  [
+                    "domain-duplicate",
+                    "Low / deletion also evaluated",
+                    "More than one Domain attribute.",
+                    "Use one Domain, or omit it."
+                  ],
+                  [
+                    "domain-empty",
+                    "Info / deletion also evaluated",
+                    "Empty Domain is present; final empty Domain selects host-only.",
+                    "Omit the empty attribute."
+                  ],
+                  [
+                    "domain-invalid",
+                    "Medium / deletion also evaluated",
+                    "Malformed/non-ASCII Domain attribute.",
+                    "Use a valid ASCII/Punycode name or omit Domain."
+                  ],
+                  [
+                    "domain-mismatch",
+                    "Medium / deletion also evaluated",
+                    "Domain does not match issuing host, or evidence is incomplete.",
+                    "Supply normalized host; choose matching domain."
+                  ],
+                  [
+                    "domain-public-suffix",
+                    "High / deletion also evaluated",
+                    "Suffix data predicts rejection for parent public suffix; unavailable PSL is UNKNOWN, exact suffix host is a note.",
+                    "Omit Domain; validate storage using target browser."
+                  ],
+                  [
+                    "path-not-boundary",
+                    "Info / deletion also evaluated",
+                    "Sensitive purpose has an explicit non-root Path; note.",
+                    "Do not treat Path as an isolation boundary."
+                  ],
+                  [
+                    "scope-collision",
+                    "Medium / deletion also evaluated",
+                    "Same name, different complete scopes including issuance; incomplete keys/time yield UNKNOWN; distinct deletion-only scopes excluded.",
+                    "Make intentional scopes explicit; resolve keys and avoid unwanted overlap."
+                  ],
+                  [
+                    "duplicate-in-response",
+                    "Low / deletion also evaluated",
+                    "Same complete key appears again in one response.",
+                    "Emit once per scope."
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "id": "prefix",
+            "title": "Cookie prefixes and identity",
+            "blocks": [
+              {
+                "type": "table",
+                "head": [
+                  "Rule ID",
+                  "Default / applicability",
+                  "Why it appears",
+                  "What to review"
+                ],
+                "rows": [
+                  [
+                    "prefix-case-mismatch",
+                    "Medium / deletion also evaluated",
+                    "A recognized prefix has noncanonical case.",
+                    "Use canonical capitalization."
+                  ],
+                  [
+                    "prefix-secure-violation",
+                    "High / deletion also evaluated",
+                    "__Secure- without Secure or unsuitable scheme; missing scheme may be UNKNOWN.",
+                    "Use HTTPS and Secure."
+                  ],
+                  [
+                    "prefix-host-violation",
+                    "High / deletion also evaluated",
+                    "__Host- lacks Secure, explicit Path=/, host-only scope or HTTPS.",
+                    "Use HTTPS, Secure, Path=/, omit Domain."
+                  ],
+                  [
+                    "prefix-http-violation",
+                    "Low / deletion also evaluated",
+                    "__Http- or __Host-Http- lacks applicable Secure/HttpOnly/HTTPS requirement; host conditions separately.",
+                    "Use HTTPS, Secure and HttpOnly; preserve host constraints; verify browser support."
+                  ],
+                  [
+                    "nameless-cookie",
+                    "Low / deletion also evaluated",
+                    "Parsed field has no cookie name.",
+                    "Use explicit valid name."
+                  ],
+                  [
+                    "nameless-prefix-spoof",
+                    "High / deletion also evaluated",
+                    "Nameless cookie has a prefix-like value; predicted rejection.",
+                    "Use a named cookie; do not rely on ambiguous parsing."
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "id": "format",
+            "title": "Input, attributes and lifetime",
+            "blocks": [
+              {
+                "type": "table",
+                "head": [
+                  "Rule ID",
+                  "Default / applicability",
+                  "Why it appears",
+                  "What to review"
+                ],
+                "rows": [
+                  [
+                    "attribute-too-long",
+                    "Low / deletion also evaluated",
+                    "An attribute value exceeds 1024 octets.",
+                    "Shorten attribute values."
+                  ],
+                  [
+                    "attributes-unknown",
+                    "Info / deletion also evaluated",
+                    "No attributes available in observation; UNKNOWN.",
+                    "Collect response attributes with safe provenance."
+                  ],
+                  [
+                    "control-character",
+                    "Medium / deletion also evaluated",
+                    "Forbidden ASCII control character, excluding tab, in input field.",
+                    "Fix the field producer; do not paste raw HTTP."
+                  ],
+                  [
+                    "expires-unparseable",
+                    "Low / deletion also evaluated",
+                    "Invalid Expires date.",
+                    "Use a valid UTC cookie date."
+                  ],
+                  [
+                    "lifetime-exceeds-cap",
+                    "Low / issuance only",
+                    "Explicit lifetime >400 days; missing time for Expires can be UNKNOWN.",
+                    "Reduce lifetime; supply reference time."
+                  ],
+                  [
+                    "size-exceeds-limit",
+                    "Medium / deletion also evaluated",
+                    "Combined name/value exceeds 4096 octets; predicted behavior.",
+                    "Reduce the size; do not log values."
+                  ],
+                  [
+                    "unparseable-field",
+                    "Low / deletion also evaluated",
+                    "Field could not be parsed; no successful evaluation for that field.",
+                    "Check one Set-Cookie field per line and syntax."
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "id": "declared",
+            "title": "Declared policy checks",
+            "blocks": [
+              {
+                "type": "table",
+                "head": [
+                  "Rule ID",
+                  "Default / applicability",
+                  "Why it appears",
+                  "What to review"
+                ],
+                "rows": [
+                  [
+                    "policy-attributes",
+                    "Medium / deletion also evaluated",
+                    "Matched report-only rule but attributes absent; UNKNOWN.",
+                    "Supply observed attributes."
+                  ],
+                  [
+                    "policy-origin",
+                    "Medium / deletion also evaluated",
+                    "Matching name requires origin but is missing; UNKNOWN.",
+                    "Supply origin (scheme, host and port)."
+                  ],
+                  [
+                    "undeclared-cookie",
+                    "Medium / deletion also evaluated",
+                    "No rule matches name/origin; UNKNOWN purpose.",
+                    "Review discovery output and declare intended purpose."
+                  ],
+                  [
+                    "policy-secure",
+                    "Medium / issuance only",
+                    "Secure differs from declaration.",
+                    "Align issue with requirement; not a rewriting feature."
+                  ],
+                  [
+                    "policy-httponly",
+                    "Medium / issuance only",
+                    "HttpOnly differs from declaration.",
+                    "Review script access and adjust issue."
+                  ],
+                  [
+                    "policy-host-only",
+                    "Medium / deletion also evaluated",
+                    "Host-only differs from declaration.",
+                    "Remove Domain if host-only required."
+                  ],
+                  [
+                    "policy-domain",
+                    "Medium / deletion also evaluated",
+                    "Effective Domain differs from exact declared domain.",
+                    "Align intended domain; do not infer host-only."
+                  ],
+                  [
+                    "policy-path",
+                    "Medium / deletion also evaluated",
+                    "Explicit Path differs from requirement.",
+                    "Set the declared path; not an isolation guarantee."
+                  ],
+                  [
+                    "policy-partitioned",
+                    "Medium / deletion also evaluated",
+                    "Partitioned flag differs from declaration.",
+                    "Align flag, verify actual partition behavior."
+                  ],
+                  [
+                    "policy-prefix",
+                    "Medium / deletion also evaluated",
+                    "Name lacks declared prefix.",
+                    "Change deliberately and migrate existing key."
+                  ],
+                  [
+                    "policy-samesite",
+                    "Medium / issuance only",
+                    "Effective explicit SameSite is not in allowed set.",
+                    "Choose allowed value after flow review."
+                  ],
+                  [
+                    "policy-lifetime",
+                    "Medium / issuance only",
+                    "Explicit persistence exceeds declared cap, invalid expiry or unknown clock may be UNKNOWN.",
+                    "Reduce persistence or supply fixed time; session cookies have no explicit duration."
+                  ],
+                  [
+                    "policy-exception-expiry",
+                    "Medium / deletion also evaluated",
+                    "A dated policy exception cannot be resolved without a time; original requirement still matters.",
+                    "Supply fixed reference time and review expiry."
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "id": "basis",
+            "title": "Normative references and severity",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "The catalog lists the default severity; declared purposes and diagnostic configuration may override it. Review the basis for each rule in the maintained catalog. Exceptions suppress failures, not observations. Do not share cookie values, hashes or full headers."
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/docs/RULES.md",
+                    "Rule catalog and references"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/docs/DIAGNOSTICS.md",
+                    "Verdicts, overrides and diff"
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "cookie-cookbook",
+        "title": "Cookie protection cookbook",
+        "lead": "Use fixed synthetic input to distinguish targeted fixes from browser behavior and avoid changing scope blindly.",
+        "sections": [
+          {
+            "id": "setup",
+            "title": "Set up an offline check",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "Install the matching source CLI via Installation. In a temporary directory use the examples as one field per line. --url supplies context only, --evidence static identifies the example; do not use --fetch. Inspect JSON locally; rule output may include unrelated findings."
+              }
+            ]
+          },
+          {
+            "id": "session",
+            "title": "Session or authentication cookie",
+            "blocks": [
+              {
+                "type": "code",
+                "label": "before.txt",
+                "lang": "text",
+                "code": "sid=demo; HttpOnly; SameSite=Lax; Path=/"
+              },
+              {
+                "type": "code",
+                "label": "after.txt",
+                "lang": "text",
+                "code": "sid=demo; Secure; HttpOnly; SameSite=Lax; Path=/"
+              },
+              {
+                "type": "code",
+                "label": "Terminal",
+                "lang": "sh",
+                "code": "cookie-inspector inspect before.txt --url https://app.example.org/login --evidence static --format json\ncookie-inspector inspect after.txt --url https://app.example.org/login --evidence static --format json"
+              },
+              {
+                "type": "p",
+                "text": "With known HTTPS expect secure-missing to disappear. If the cookie is intentionally read by JavaScript, HttpOnly suitability requires purpose review; a session/auth-refresh declaration changes the flag severity. The Laravel session issuer must be configured at the application; this tool never rewrites responses."
+              }
+            ]
+          },
+          {
+            "id": "cross-site",
+            "title": "Cross-site and partitioned use",
+            "blocks": [
+              {
+                "type": "code",
+                "label": "before.txt",
+                "lang": "text",
+                "code": "sid=demo; SameSite=None; Partitioned; Path=/"
+              },
+              {
+                "type": "code",
+                "label": "after.txt",
+                "lang": "text",
+                "code": "sid=demo; Secure; SameSite=None; Partitioned; Path=/"
+              },
+              {
+                "type": "p",
+                "text": "Run the same inspect commands. Expect samesite-none-insecure and partitioned-insecure to disappear; samesite-none remains a review note. Select None only if the cross-site flow requires it; separately observe actual storage/sending and partition key. Do not force Strict or Lax without reviewing login redirects or integrations."
+              }
+            ]
+          },
+          {
+            "id": "prefix-domain",
+            "title": "Prefix, Domain and scope",
+            "blocks": [
+              {
+                "type": "code",
+                "label": "before.txt",
+                "lang": "text",
+                "code": "__Host-sid=demo; Secure; Domain=example.org; Path=/app"
+              },
+              {
+                "type": "code",
+                "label": "after.txt",
+                "lang": "text",
+                "code": "__Host-sid=demo; Secure; HttpOnly; Path=/"
+              },
+              {
+                "type": "p",
+                "text": "At https://app.example.org/login, expect prefix-host-violation on the first example and no such violation after fixing. Domain/Path change also changes the key; ordinary diff must not claim resolution of the old key. Plan cleanup using matching old scopes and observe the browser. Path is not a security boundary."
+              }
+            ]
+          },
+          {
+            "id": "lifetime",
+            "title": "Lifetime versus deletion",
+            "blocks": [
+              {
+                "type": "code",
+                "label": "before.txt",
+                "lang": "text",
+                "code": "sid=demo; Secure; HttpOnly; SameSite=Lax; Max-Age=34560001; Path=/"
+              },
+              {
+                "type": "code",
+                "label": "after.txt",
+                "lang": "text",
+                "code": "sid=demo; Secure; HttpOnly; SameSite=Lax; Max-Age=3600; Path=/"
+              },
+              {
+                "type": "code",
+                "label": "Terminal",
+                "lang": "sh",
+                "code": "cookie-inspector inspect before.txt --url https://app.example.org/login --evidence static --now 1798761600 --format json\ncookie-inspector inspect after.txt --url https://app.example.org/login --evidence static --now 1798761600 --format json"
+              },
+              {
+                "type": "p",
+                "text": "Expect lifetime-exceeds-cap (over 400 days) to disappear when shortened. Max-Age=0 is a deletion instruction, not a successful removal. Expires requires an observation time for time-based evaluation. Never compare an omitted or unresolved observation as a pass."
+              }
+            ]
+          },
+          {
+            "id": "record",
+            "title": "What to record",
+            "blocks": [
+              {
+                "type": "list",
+                "items": [
+                  "Rule ID, severity, evidence and expected targeted change; not cookie values or hashes.",
+                  "Separate server settings, declared purpose, normalized scope and browser storage/send observations.",
+                  "Keep a synthetic regression fixture in CI and review outcomes when requirements change."
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "policy-lifecycle-ci",
+        "title": "Policy, lifecycle and CI cookbook",
+        "lead": "Declare expected cookie purposes, manage exceptions, compare equivalent observations and gate explicit failures.",
+        "sections": [
+          {
+            "id": "policy",
+            "title": "Declare a session purpose",
+            "blocks": [
+              {
+                "type": "code",
+                "label": "policy.toml",
+                "lang": "toml",
+                "code": "version = 1\ndefault_mode = \"report-only\"\n\n[[cookie]]\nmatch = \"sid\"\npurpose = \"session\"\norigin = \"https://app.example.org\"\n\n[cookie.require]\nsecure = true\nhttp_only = true\nhost_only = true\npath = \"/\"\nsame_site = [\"Lax\"]\nmax_lifetime = \"12h\""
+              },
+              {
+                "type": "code",
+                "label": "fields.txt",
+                "lang": "text",
+                "code": "sid=demo; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=3600"
+              },
+              {
+                "type": "code",
+                "label": "Terminal",
+                "lang": "sh",
+                "code": "cookie-inspector validate policy.toml\ncookie-inspector inspect fields.txt --url https://app.example.org/login --evidence static --policy policy.toml --format json --fail-on-policy"
+              },
+              {
+                "type": "p",
+                "text": "A matching declaration checks explicit requirements; expected policy gate 0 for this synthetic field. Change Secure or Max-Age to see a violation. Report-only without --fail-on-policy does not fail solely for a policy finding. Discovery identifies purpose but skips requirements. A single unambiguous matching rule is required; missing origin is UNKNOWN."
+              }
+            ]
+          },
+          {
+            "id": "exception",
+            "title": "Time-limited exceptions",
+            "blocks": [
+              {
+                "type": "code",
+                "label": "policy.toml (append)",
+                "lang": "toml",
+                "code": "[[suppress]]\nrule = \"secure-missing\"\ncookie = \"legacy_*\"\nreason = \"migration\"\nexpires = \"2028-01-01\""
+              },
+              {
+                "type": "p",
+                "text": "Supply --now with a fixed Unix time when testing expiration. Before the deadline a matching general finding remains in the report but is excluded from its gate. At/after midnight UTC on the date, or if the time is unknown, it is not suppressed. This example does not suppress policy-secure. No overlapping patterns. Do not use exceptions as evidence of a fix."
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/docs/DIAGNOSTICS.md",
+                    "Overrides and exception semantics"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "id": "lifecycle",
+            "title": "Login, refresh and logout",
+            "blocks": [
+              {
+                "type": "code",
+                "label": "flow.json",
+                "lang": "json",
+                "code": "{\n  \"schema_version\": 1,\n  \"target\": {\n    \"name\": \"sid\",\n    \"domain\": \"app.example.org\",\n    \"host_only\": true,\n    \"path\": \"/\",\n    \"partition\": \"Unpartitioned\"\n  },\n  \"purpose\": \"session\",\n  \"coverage\": \"complete\",\n  \"events\": [\n    {\n      \"sequence\": 1,\n      \"stage\": \"login\",\n      \"key\": \"target\",\n      \"evidence\": {\n        \"issued\": {\n          \"operation\": \"issue\",\n          \"attributes\": {\n            \"secure\": true,\n            \"http_only\": true,\n            \"same_site\": \"lax\"\n          }\n        }\n      }\n    },\n    {\n      \"sequence\": 2,\n      \"stage\": \"refresh\",\n      \"key\": \"target\",\n      \"evidence\": {\n        \"stored\": {\n          \"browser\": \"Chromium\",\n          \"version\": \"test\",\n          \"outcome\": \"accepted\"\n        }\n      }\n    },\n    {\n      \"sequence\": 3,\n      \"stage\": \"refresh\",\n      \"key\": \"target\",\n      \"evidence\": {\n        \"sent\": {\n          \"browser\": \"Chromium\",\n          \"version\": \"test\",\n          \"outcome\": {\n            \"excluded\": [\n              \"SameSite\"\n            ]\n          }\n        }\n      }\n    },\n    {\n      \"sequence\": 4,\n      \"stage\": \"logout\",\n      \"key\": \"target\",\n      \"evidence\": {\n        \"issued\": {\n          \"operation\": \"delete\"\n        }\n      }\n    }\n  ]\n}"
+              },
+              {
+                "type": "code",
+                "label": "Terminal",
+                "lang": "sh",
+                "code": "cookie-inspector lifecycle flow.json"
+              },
+              {
+                "type": "p",
+                "text": "The JSON is a synthetic sequence, not proof of real browser activity. Expected: accepted storage and excluded sending are separate observed events; deletion_issued is an instruction and server_revocation remains unknown. Use partial coverage if collection is incomplete, and omit sequence when order cannot be established."
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/docs/LIFECYCLE.md",
+                    "Input contract and limits"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/fixtures/lifecycle.json",
+                    "Bundled synthetic flow"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "id": "ci",
+            "title": "Detect a regression with CI",
+            "blocks": [
+              {
+                "type": "code",
+                "label": "Terminal",
+                "lang": "sh",
+                "code": "printf '%s\\n' 'sid=demo; Secure; HttpOnly; SameSite=Lax' | cookie-inspector inspect --url https://example.org/ --evidence static --scope login --format snapshot > before.json\nprintf '%s\\n' 'sid=demo; HttpOnly; SameSite=Lax' | cookie-inspector inspect --url https://example.org/ --evidence static --scope login --format snapshot > after.json\ncookie-inspector diff before.json after.json --format json --fail-on-new-violation --fail-on-weakening"
+              },
+              {
+                "type": "p",
+                "text": "Expected exit 1 (new_violation and weakened). Exit 0 means the selected conditions did not fail, not general safety. Exit 2 means command/input/configuration/output error. --fail-on-unknown also fails on blockers or unobserved keys; ordinary comparison does not match changed names/domains heuristically."
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/crates/cli/README.md#ci-gates",
+                    "CI options and exit codes"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/docs/DIAGNOSTICS.md#差分の判定",
+                    "Comparison contract"
+                  ]
+                ]
+              }
+            ]
           }
         ]
       },
@@ -951,6 +1624,679 @@
                   [
                     "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/crates/wasm/README.md#api-and-input-limits",
                     "Wasm APIと制限"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "id": "detailed-guides",
+            "title": "詳細ガイド",
+            "blocks": [
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "../rules/index.html",
+                    "診断ルールリファレンス"
+                  ],
+                  [
+                    "../cookie-cookbook/index.html",
+                    "Cookie属性の実践ガイド"
+                  ],
+                  [
+                    "../policy-lifecycle-ci/index.html",
+                    "ポリシー・ライフサイクル・CI 実践ガイド"
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "rules",
+        "title": "診断ルールリファレンス",
+        "lead": "全現行ルールID・既定重大度・削除適用・指摘理由・対処をまとめます。Cookie全体の安全性を保証するものではありません。",
+        "sections": [
+          {
+            "id": "interpretation",
+            "title": "指摘を読む",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "違反・注記・対象外・合格・UNKNOWNを区別。指摘がないだけでは合格ではありません。ブラウザー拒否予測は保存・送信観測と異なります。削除確定なら発行のみ要件は対象外、prefix・範囲・SameSite=None拒否条件は残ります。"
+              }
+            ]
+          },
+          {
+            "id": "flags",
+            "title": "通信とスクリプトアクセス",
+            "blocks": [
+              {
+                "type": "table",
+                "head": [
+                  "ルールID",
+                  "既定 / 適用",
+                  "指摘理由",
+                  "対処"
+                ],
+                "rows": [
+                  [
+                    "secure-missing",
+                    "Medium / 発行のみ",
+                    "HTTPSでSecureなし（scheme不明ならUNKNOWN）。session/auth-refresh違反はHigh。",
+                    "Secureを付与しHTTPSを使用。"
+                  ],
+                  [
+                    "issued-over-insecure",
+                    "Medium / 削除も対象",
+                    "発行schemeがHTTP（ループバック含む）。",
+                    "HTTPSで発行。"
+                  ],
+                  [
+                    "secure-over-http",
+                    "Medium / 削除も対象",
+                    "HTTPでSecure付き発行。localhost・ホスト不明ではブラウザー依存UNKNOWN。",
+                    "HTTPS化し保存・送信を確認。"
+                  ],
+                  [
+                    "httponly-missing",
+                    "High / 発行のみ",
+                    "session/auth-refreshでHttpOnlyなし。用途未宣言はUNKNOWN。",
+                    "スクリプトアクセス不要ならHttpOnly、用途を宣言。"
+                  ],
+                  [
+                    "samesite-absent",
+                    "Low / 発行のみ",
+                    "SameSiteが明示されていない。",
+                    "用途を確認しStrict/Lax/Noneを選択。"
+                  ],
+                  [
+                    "samesite-invalid",
+                    "Medium / 削除も対象",
+                    "別に有効値があっても無効SameSite属性がある。",
+                    "単一の有効なSameSiteを明示。"
+                  ],
+                  [
+                    "samesite-none",
+                    "Info / 発行のみ",
+                    "有効SameSite=None。単体では違反でなく注記。",
+                    "サイト間利用の必要性とSecureを確認。"
+                  ],
+                  [
+                    "samesite-none-insecure",
+                    "High / 削除も対象",
+                    "有効SameSite=NoneにSecureなし。保存拒否の予測。",
+                    "Secure付与、実ブラウザー確認。"
+                  ],
+                  [
+                    "partitioned-insecure",
+                    "Low / 削除も対象",
+                    "PartitionedにSecureなし。",
+                    "Secure付与、分割キーは別途観測。"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "id": "scope",
+            "title": "Domain・Path・衝突",
+            "blocks": [
+              {
+                "type": "table",
+                "head": [
+                  "ルールID",
+                  "既定 / 適用",
+                  "指摘理由",
+                  "対処"
+                ],
+                "rows": [
+                  [
+                    "domain-broad",
+                    "Low / 削除も対象",
+                    "親ドメインで範囲拡大。session/auth-refreshはMedium。",
+                    "共有不要ならDomain省略。"
+                  ],
+                  [
+                    "domain-present",
+                    "Low / 削除も対象",
+                    "session/auth-refreshでDomain指定。",
+                    "明示的共有がなければhost-only。"
+                  ],
+                  [
+                    "domain-duplicate",
+                    "Low / 削除も対象",
+                    "Domain属性が複数。",
+                    "単一属性または省略。"
+                  ],
+                  [
+                    "domain-empty",
+                    "Info / 削除も対象",
+                    "空Domainがある。最後の空Domainはhost-only。",
+                    "空属性を省略。"
+                  ],
+                  [
+                    "domain-invalid",
+                    "Medium / 削除も対象",
+                    "不正・非ASCIIのDomain属性。",
+                    "有効なASCII/Punycodeまたは省略。"
+                  ],
+                  [
+                    "domain-mismatch",
+                    "Medium / 削除も対象",
+                    "Domainが発行ホストと不一致、または根拠不足。",
+                    "正規化ホストを渡し一致する範囲を選択。"
+                  ],
+                  [
+                    "domain-public-suffix",
+                    "High / 削除も対象",
+                    "親公開サフィックスをPSLから拒否予測。PSLなしはUNKNOWN、完全一致サフィックスホストは注記。",
+                    "Domain省略、対象ブラウザーの保存を確認。"
+                  ],
+                  [
+                    "path-not-boundary",
+                    "Info / 削除も対象",
+                    "センシティブ用途でルート以外の明示Path。注記。",
+                    "Pathを隔離境界にしない。"
+                  ],
+                  [
+                    "scope-collision",
+                    "Medium / 削除も対象",
+                    "同名で異なる完全キーかつ発行を含む。キー／時刻不足はUNKNOWN。異なる削除のみは除外。",
+                    "意図した範囲を明示しキー確定・重複解消。"
+                  ],
+                  [
+                    "duplicate-in-response",
+                    "Low / 削除も対象",
+                    "同一完全キーが1応答に重複。",
+                    "同一範囲で1回だけ発行。"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "id": "prefix",
+            "title": "Prefix・識別",
+            "blocks": [
+              {
+                "type": "table",
+                "head": [
+                  "ルールID",
+                  "既定 / 適用",
+                  "指摘理由",
+                  "対処"
+                ],
+                "rows": [
+                  [
+                    "prefix-case-mismatch",
+                    "Medium / 削除も対象",
+                    "既知prefixの大文字小文字が非正規。",
+                    "正規の大小文字を使う。"
+                  ],
+                  [
+                    "prefix-secure-violation",
+                    "High / 削除も対象",
+                    "__Secure-のSecure欠如や不適切scheme。scheme不明はUNKNOWNになり得る。",
+                    "HTTPS・Secureを使用。"
+                  ],
+                  [
+                    "prefix-host-violation",
+                    "High / 削除も対象",
+                    "__Host-でSecure・明示Path=/・host-only・HTTPS条件の不備。",
+                    "HTTPS・Secure・Path=/、Domain省略。"
+                  ],
+                  [
+                    "prefix-http-violation",
+                    "Low / 削除も対象",
+                    "__Http-／__Host-Http-のSecure・HttpOnly・HTTPS条件の不備（host条件は別）。",
+                    "HTTPS・Secure・HttpOnly、host条件を維持。ブラウザー対応確認。"
+                  ],
+                  [
+                    "nameless-cookie",
+                    "Low / 削除も対象",
+                    "解析フィールドに名前なし。",
+                    "有効な名前を明示。"
+                  ],
+                  [
+                    "nameless-prefix-spoof",
+                    "High / 削除も対象",
+                    "名前なし値がprefixに見える。拒否予測。",
+                    "名前を明示し曖昧な解析に依存しない。"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "id": "format",
+            "title": "入力・属性・有効期限",
+            "blocks": [
+              {
+                "type": "table",
+                "head": [
+                  "ルールID",
+                  "既定 / 適用",
+                  "指摘理由",
+                  "対処"
+                ],
+                "rows": [
+                  [
+                    "attribute-too-long",
+                    "Low / 削除も対象",
+                    "属性値が1024オクテット超。",
+                    "属性値を短縮。"
+                  ],
+                  [
+                    "attributes-unknown",
+                    "Info / 削除も対象",
+                    "観測に属性がなくUNKNOWN。",
+                    "安全な根拠付きで応答属性を収集。"
+                  ],
+                  [
+                    "control-character",
+                    "Medium / 削除も対象",
+                    "入力にタブ以外の禁止ASCII制御文字。",
+                    "発行元を修正し生HTTPを渡さない。"
+                  ],
+                  [
+                    "expires-unparseable",
+                    "Low / 削除も対象",
+                    "Expiresが不正日時。",
+                    "有効なUTC Cookie日付。"
+                  ],
+                  [
+                    "lifetime-exceeds-cap",
+                    "Low / 発行のみ",
+                    "明示寿命400日超。Expiresの基準時刻不明はUNKNOWN。",
+                    "寿命短縮・基準時刻を指定。"
+                  ],
+                  [
+                    "size-exceeds-limit",
+                    "Medium / 削除も対象",
+                    "名前＋値が4096オクテット超。挙動予測。",
+                    "サイズ縮小、値を記録しない。"
+                  ],
+                  [
+                    "unparseable-field",
+                    "Low / 削除も対象",
+                    "フィールド解析失敗。検査成功ではない。",
+                    "1行1 Set-Cookie・構文を確認。"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "id": "declared",
+            "title": "宣言ポリシーの検査",
+            "blocks": [
+              {
+                "type": "table",
+                "head": [
+                  "ルールID",
+                  "既定 / 適用",
+                  "指摘理由",
+                  "対処"
+                ],
+                "rows": [
+                  [
+                    "policy-attributes",
+                    "Medium / 削除も対象",
+                    "report-onlyの一致宣言で属性不足、UNKNOWN。",
+                    "観測属性を渡す。"
+                  ],
+                  [
+                    "policy-origin",
+                    "Medium / 削除も対象",
+                    "名前一致でorigin要求があるが不足、UNKNOWN。",
+                    "origin（scheme・host・port）指定。"
+                  ],
+                  [
+                    "undeclared-cookie",
+                    "Medium / 削除も対象",
+                    "名前・origin一致宣言なし。用途UNKNOWN。",
+                    "発見結果を審査し用途を宣言。"
+                  ],
+                  [
+                    "policy-secure",
+                    "Medium / 発行のみ",
+                    "Secureが宣言と異なる。",
+                    "発行設定を要件と整合。自動修正ではない。"
+                  ],
+                  [
+                    "policy-httponly",
+                    "Medium / 発行のみ",
+                    "HttpOnlyが宣言と異なる。",
+                    "スクリプトアクセスを審査して発行修正。"
+                  ],
+                  [
+                    "policy-host-only",
+                    "Medium / 削除も対象",
+                    "host-onlyが宣言と異なる。",
+                    "host-only要求ならDomain省略。"
+                  ],
+                  [
+                    "policy-domain",
+                    "Medium / 削除も対象",
+                    "有効Domainが宣言した完全一致値と異なる。",
+                    "意図したDomainに揃え、host-onlyを推測しない。"
+                  ],
+                  [
+                    "policy-path",
+                    "Medium / 削除も対象",
+                    "明示Pathが要件と異なる。",
+                    "宣言Pathを指定。隔離保証ではない。"
+                  ],
+                  [
+                    "policy-partitioned",
+                    "Medium / 削除も対象",
+                    "Partitionedが宣言と異なる。",
+                    "属性を揃え、実分割挙動を確認。"
+                  ],
+                  [
+                    "policy-prefix",
+                    "Medium / 削除も対象",
+                    "名前に宣言prefixがない。",
+                    "意図的に変更し既存キーを移行。"
+                  ],
+                  [
+                    "policy-samesite",
+                    "Medium / 発行のみ",
+                    "有効な明示SameSiteが許可集合にない。",
+                    "フロー審査後に許可値を指定。"
+                  ],
+                  [
+                    "policy-lifetime",
+                    "Medium / 発行のみ",
+                    "明示永続寿命が上限超、期限不正・時刻不明はUNKNOWNになり得る。",
+                    "永続寿命短縮・固定時刻指定。セッションCookieには明示寿命なし。"
+                  ],
+                  [
+                    "policy-exception-expiry",
+                    "Medium / 削除も対象",
+                    "期限付きポリシー例外を時刻なしで確定できない。元要件も残る。",
+                    "固定基準時刻を渡し期限を審査。"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "id": "basis",
+            "title": "根拠と重大度",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "一覧は既定重大度。宣言用途や診断設定で変わり得ます。各IDの根拠は維持されている一覧を参照。例外は失敗の抑制で観測の削除ではありません。Cookie値・hash・生ヘッダーは共有しません。"
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/docs/RULES.md",
+                    "ルール一覧・規格根拠"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/docs/DIAGNOSTICS.md",
+                    "判定・設定・差分"
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "cookie-cookbook",
+        "title": "Cookie属性の実践ガイド",
+        "lead": "合成固定入力で特定指摘の修正とブラウザー挙動を区別し、安易な範囲変更を防ぎます。",
+        "sections": [
+          {
+            "id": "setup",
+            "title": "オフライン検査の準備",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "導入ページに従い同版ソースCLIを準備。作業用ディレクトリで1行1フィールドの例を使います。--urlは文脈、--evidence staticは例であることを示し、--fetchは使いません。JSONはローカルで確認、別の指摘も残ります。"
+              }
+            ]
+          },
+          {
+            "id": "session",
+            "title": "セッション・認証Cookie",
+            "blocks": [
+              {
+                "type": "code",
+                "label": "before.txt",
+                "lang": "text",
+                "code": "sid=demo; HttpOnly; SameSite=Lax; Path=/"
+              },
+              {
+                "type": "code",
+                "label": "after.txt",
+                "lang": "text",
+                "code": "sid=demo; Secure; HttpOnly; SameSite=Lax; Path=/"
+              },
+              {
+                "type": "code",
+                "label": "Terminal",
+                "lang": "sh",
+                "code": "cookie-inspector inspect before.txt --url https://app.example.org/login --evidence static --format json\ncookie-inspector inspect after.txt --url https://app.example.org/login --evidence static --format json"
+              },
+              {
+                "type": "p",
+                "text": "既知HTTPSでsecure-missingの解消を確認。JSから意図的に読む場合はHttpOnlyの適否を用途で判断。session/auth-refresh宣言で重大度も変化します。Laravelのセッション発行設定はアプリ側で変更し、本ツールは応答を書き換えません。"
+              }
+            ]
+          },
+          {
+            "id": "cross-site",
+            "title": "サイト間利用・分割Cookie",
+            "blocks": [
+              {
+                "type": "code",
+                "label": "before.txt",
+                "lang": "text",
+                "code": "sid=demo; SameSite=None; Partitioned; Path=/"
+              },
+              {
+                "type": "code",
+                "label": "after.txt",
+                "lang": "text",
+                "code": "sid=demo; Secure; SameSite=None; Partitioned; Path=/"
+              },
+              {
+                "type": "p",
+                "text": "同じ inspect を実行しsamesite-none-insecureとpartitioned-insecureの解消を確認。samesite-noneは注記。サイト間連携が必要な場合だけNoneを選択し、実保存・送信・分割キーを観測します。ログイン遷移・連携を確認せずStrict/Laxを強制しません。"
+              }
+            ]
+          },
+          {
+            "id": "prefix-domain",
+            "title": "Prefix・Domain・範囲",
+            "blocks": [
+              {
+                "type": "code",
+                "label": "before.txt",
+                "lang": "text",
+                "code": "__Host-sid=demo; Secure; Domain=example.org; Path=/app"
+              },
+              {
+                "type": "code",
+                "label": "after.txt",
+                "lang": "text",
+                "code": "__Host-sid=demo; Secure; HttpOnly; Path=/"
+              },
+              {
+                "type": "p",
+                "text": "https://app.example.org/login で修正前prefix-host-violation、修正後に同指摘の解消を期待。Domain／Path変更でキーも変わるため通常diffでは旧キーの解消扱い不可。旧範囲に一致する削除計画とブラウザー観測を行います。Pathはセキュリティ境界ではありません。"
+              }
+            ]
+          },
+          {
+            "id": "lifetime",
+            "title": "寿命と削除指示",
+            "blocks": [
+              {
+                "type": "code",
+                "label": "before.txt",
+                "lang": "text",
+                "code": "sid=demo; Secure; HttpOnly; SameSite=Lax; Max-Age=34560001; Path=/"
+              },
+              {
+                "type": "code",
+                "label": "after.txt",
+                "lang": "text",
+                "code": "sid=demo; Secure; HttpOnly; SameSite=Lax; Max-Age=3600; Path=/"
+              },
+              {
+                "type": "code",
+                "label": "Terminal",
+                "lang": "sh",
+                "code": "cookie-inspector inspect before.txt --url https://app.example.org/login --evidence static --now 1798761600 --format json\ncookie-inspector inspect after.txt --url https://app.example.org/login --evidence static --now 1798761600 --format json"
+              },
+              {
+                "type": "p",
+                "text": "400日超のlifetime-exceeds-capが短縮後に解消することを確認。Max-Age=0は削除指示で実削除成功ではありません。Expiresの時刻依存評価には基準時刻が必要。未観測・未確定を合格扱いしません。"
+              }
+            ]
+          },
+          {
+            "id": "record",
+            "title": "記録する内容",
+            "blocks": [
+              {
+                "type": "list",
+                "items": [
+                  "ID・重大度・根拠・対象変更。Cookie値・hashは不要。",
+                  "サーバー設定・宣言用途・正規化範囲・実保存／送信観測を分離。",
+                  "CIで合成リグレッション入力を維持し要件変更時に結果を審査。"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "policy-lifecycle-ci",
+        "title": "ポリシー・ライフサイクル・CI 実践ガイド",
+        "lead": "用途宣言・期限付き例外・同条件比較・明示的ゲートを組み合わせます。",
+        "sections": [
+          {
+            "id": "policy",
+            "title": "セッション用途を宣言",
+            "blocks": [
+              {
+                "type": "code",
+                "label": "policy.toml",
+                "lang": "toml",
+                "code": "version = 1\ndefault_mode = \"report-only\"\n\n[[cookie]]\nmatch = \"sid\"\npurpose = \"session\"\norigin = \"https://app.example.org\"\n\n[cookie.require]\nsecure = true\nhttp_only = true\nhost_only = true\npath = \"/\"\nsame_site = [\"Lax\"]\nmax_lifetime = \"12h\""
+              },
+              {
+                "type": "code",
+                "label": "fields.txt",
+                "lang": "text",
+                "code": "sid=demo; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=3600"
+              },
+              {
+                "type": "code",
+                "label": "Terminal",
+                "lang": "sh",
+                "code": "cookie-inspector validate policy.toml\ncookie-inspector inspect fields.txt --url https://app.example.org/login --evidence static --policy policy.toml --format json --fail-on-policy"
+              },
+              {
+                "type": "p",
+                "text": "一致する宣言で明示要件を検査。この合成フィールドの期待ポリシーゲートは0。SecureやMax-Ageを変更すると違反。--fail-on-policyなしのreport-onlyはポリシー指摘だけでは失敗しません。discoveryは用途を識別し要件検査を省略。一意の一致宣言が必要でorigin不足はUNKNOWN。"
+              }
+            ]
+          },
+          {
+            "id": "exception",
+            "title": "期限付き例外",
+            "blocks": [
+              {
+                "type": "code",
+                "label": "policy.toml (append)",
+                "lang": "toml",
+                "code": "[[suppress]]\nrule = \"secure-missing\"\ncookie = \"legacy_*\"\nreason = \"migration\"\nexpires = \"2028-01-01\""
+              },
+              {
+                "type": "p",
+                "text": "期限検証は--nowの固定Unix時刻を使用。期限前の一致する一般指摘はレポートに残りゲートから外れます。期限当日UTC 0時以降または時刻不明では抑制しません。例はpolicy-secureを抑制しません。重複パターン不可。例外を修正の証拠にしません。"
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/docs/DIAGNOSTICS.md",
+                    "重大度・例外の意味"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "id": "lifecycle",
+            "title": "ログイン・更新・ログアウト",
+            "blocks": [
+              {
+                "type": "code",
+                "label": "flow.json",
+                "lang": "json",
+                "code": "{\n  \"schema_version\": 1,\n  \"target\": {\n    \"name\": \"sid\",\n    \"domain\": \"app.example.org\",\n    \"host_only\": true,\n    \"path\": \"/\",\n    \"partition\": \"Unpartitioned\"\n  },\n  \"purpose\": \"session\",\n  \"coverage\": \"complete\",\n  \"events\": [\n    {\n      \"sequence\": 1,\n      \"stage\": \"login\",\n      \"key\": \"target\",\n      \"evidence\": {\n        \"issued\": {\n          \"operation\": \"issue\",\n          \"attributes\": {\n            \"secure\": true,\n            \"http_only\": true,\n            \"same_site\": \"lax\"\n          }\n        }\n      }\n    },\n    {\n      \"sequence\": 2,\n      \"stage\": \"refresh\",\n      \"key\": \"target\",\n      \"evidence\": {\n        \"stored\": {\n          \"browser\": \"Chromium\",\n          \"version\": \"test\",\n          \"outcome\": \"accepted\"\n        }\n      }\n    },\n    {\n      \"sequence\": 3,\n      \"stage\": \"refresh\",\n      \"key\": \"target\",\n      \"evidence\": {\n        \"sent\": {\n          \"browser\": \"Chromium\",\n          \"version\": \"test\",\n          \"outcome\": {\n            \"excluded\": [\n              \"SameSite\"\n            ]\n          }\n        }\n      }\n    },\n    {\n      \"sequence\": 4,\n      \"stage\": \"logout\",\n      \"key\": \"target\",\n      \"evidence\": {\n        \"issued\": {\n          \"operation\": \"delete\"\n        }\n      }\n    }\n  ]\n}"
+              },
+              {
+                "type": "code",
+                "label": "Terminal",
+                "lang": "sh",
+                "code": "cookie-inspector lifecycle flow.json"
+              },
+              {
+                "type": "p",
+                "text": "JSONは合成系列で実ブラウザー証拠ではありません。保存受入・送信除外は別観測、deletion_issuedは指示、server_revocationはUNKNOWN。収集不足はpartial、順序確定できなければsequence省略。"
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/docs/LIFECYCLE.md",
+                    "入力契約・制限"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/fixtures/lifecycle.json",
+                    "付属合成フロー"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "id": "ci",
+            "title": "CIで回帰を検出",
+            "blocks": [
+              {
+                "type": "code",
+                "label": "Terminal",
+                "lang": "sh",
+                "code": "printf '%s\\n' 'sid=demo; Secure; HttpOnly; SameSite=Lax' | cookie-inspector inspect --url https://example.org/ --evidence static --scope login --format snapshot > before.json\nprintf '%s\\n' 'sid=demo; HttpOnly; SameSite=Lax' | cookie-inspector inspect --url https://example.org/ --evidence static --scope login --format snapshot > after.json\ncookie-inspector diff before.json after.json --format json --fail-on-new-violation --fail-on-weakening"
+              },
+              {
+                "type": "p",
+                "text": "期待終了コード1（new_violation・weakened）。0は選択条件で失敗しなかった意味で全体の安全性ではありません。2はコマンド／入力／設定／出力エラー。--fail-on-unknown は比較阻害・未観測キーでも失敗し、通常比較は名前・ドメインの変更を推測で紐づけません。"
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/crates/cli/README.md#ci-gates",
+                    "CIオプション・終了コード"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/cookie-inspector/blob/main/docs/DIAGNOSTICS.md#差分の判定",
+                    "差分契約"
                   ]
                 ]
               }

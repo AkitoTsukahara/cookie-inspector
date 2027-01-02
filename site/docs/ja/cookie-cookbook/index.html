@@ -1,0 +1,49 @@
+<!doctype html>
+<!-- Generated from docs/user-guide/content.json by scripts/render-user-docs.cjs. Edit source, then regenerate. -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="合成固定入力で特定指摘の修正とブラウザー挙動を区別し、安易な範囲変更を防ぎます。">
+<title>Cookie属性の実践ガイド · Cookie Inspector ドキュメント</title>
+<link rel="stylesheet" href="../../docs.css">
+<script defer src="../../docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">本文へ移動</a>
+<header class="top"><div class="top-inner"><a class="brand" href="../../../index.html?lang=ja">Cookie Inspector</a><span class="version">v0.1.0</span><nav aria-label="プロジェクト"><a href="../index.html">ドキュメント</a><a href="https://github.com/AkitoTsukahara/cookie-inspector">GitHub</a><a lang="en" hreflang="en" href="../../cookie-cookbook/index.html">English</a></nav></div></header>
+<div class="layout">
+<aside class="sidebar"><nav aria-label="ドキュメントナビゲーション">
+<div class="nav-title">はじめに</div><ul><li><a href="../index.html">インストール</a></li><li><a href="../quickstart/index.html">クイックスタート</a></li><li><a href="../configuration/index.html">設定と根拠</a></li></ul>
+<div class="nav-title">利用・リファレンス</div><ul><li><a href="../usage/index.html">機能別ガイド</a></li><li><a href="../rules/index.html">診断ルールリファレンス</a></li><li><a href="index.html" aria-current="page">Cookie属性の実践ガイド</a></li><li><a href="../policy-lifecycle-ci/index.html">ポリシー・ライフサイクル・CI 実践ガイド</a></li><li><a href="../reference/index.html">リファレンス・トラブル対応</a></li></ul>
+<div class="nav-title">プロジェクト</div><ul><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/v0.1.0">配布物</a></li><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/SUPPORT.md">サポート</a></li><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/SECURITY.md">セキュリティ報告</a></li><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/PRIVACY.md">プライバシー</a></li></ul>
+</nav></aside>
+<main id="main"><div class="breadcrumb">ドキュメント / v0.1.0</div><h1>Cookie属性の実践ガイド</h1><p class="lead">合成固定入力で特定指摘の修正とブラウザー挙動を区別し、安易な範囲変更を防ぎます。</p>
+<section id="setup"><h2>オフライン検査の準備</h2>
+<p>導入ページに従い同版ソースCLIを準備。作業用ディレクトリで1行1フィールドの例を使います。--urlは文脈、--evidence staticは例であることを示し、--fetchは使いません。JSONはローカルで確認、別の指摘も残ります。</p></section>
+<section id="session"><h2>セッション・認証Cookie</h2>
+<div class="code-block"><div class="code-head"><span>before.txt</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-text">sid=demo; HttpOnly; SameSite=Lax; Path=/</code></pre></div>
+<div class="code-block"><div class="code-head"><span>after.txt</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-text">sid=demo; Secure; HttpOnly; SameSite=Lax; Path=/</code></pre></div>
+<div class="code-block"><div class="code-head"><span>Terminal</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-sh">cookie-inspector inspect before.txt --url https://app.example.org/login --evidence static --format json
+cookie-inspector inspect after.txt --url https://app.example.org/login --evidence static --format json</code></pre></div>
+<p>既知HTTPSでsecure-missingの解消を確認。JSから意図的に読む場合はHttpOnlyの適否を用途で判断。session/auth-refresh宣言で重大度も変化します。Laravelのセッション発行設定はアプリ側で変更し、本ツールは応答を書き換えません。</p></section>
+<section id="cross-site"><h2>サイト間利用・分割Cookie</h2>
+<div class="code-block"><div class="code-head"><span>before.txt</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-text">sid=demo; SameSite=None; Partitioned; Path=/</code></pre></div>
+<div class="code-block"><div class="code-head"><span>after.txt</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-text">sid=demo; Secure; SameSite=None; Partitioned; Path=/</code></pre></div>
+<p>同じ inspect を実行しsamesite-none-insecureとpartitioned-insecureの解消を確認。samesite-noneは注記。サイト間連携が必要な場合だけNoneを選択し、実保存・送信・分割キーを観測します。ログイン遷移・連携を確認せずStrict/Laxを強制しません。</p></section>
+<section id="prefix-domain"><h2>Prefix・Domain・範囲</h2>
+<div class="code-block"><div class="code-head"><span>before.txt</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-text">__Host-sid=demo; Secure; Domain=example.org; Path=/app</code></pre></div>
+<div class="code-block"><div class="code-head"><span>after.txt</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-text">__Host-sid=demo; Secure; HttpOnly; Path=/</code></pre></div>
+<p>https://app.example.org/login で修正前prefix-host-violation、修正後に同指摘の解消を期待。Domain／Path変更でキーも変わるため通常diffでは旧キーの解消扱い不可。旧範囲に一致する削除計画とブラウザー観測を行います。Pathはセキュリティ境界ではありません。</p></section>
+<section id="lifetime"><h2>寿命と削除指示</h2>
+<div class="code-block"><div class="code-head"><span>before.txt</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-text">sid=demo; Secure; HttpOnly; SameSite=Lax; Max-Age=34560001; Path=/</code></pre></div>
+<div class="code-block"><div class="code-head"><span>after.txt</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-text">sid=demo; Secure; HttpOnly; SameSite=Lax; Max-Age=3600; Path=/</code></pre></div>
+<div class="code-block"><div class="code-head"><span>Terminal</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-sh">cookie-inspector inspect before.txt --url https://app.example.org/login --evidence static --now 1798761600 --format json
+cookie-inspector inspect after.txt --url https://app.example.org/login --evidence static --now 1798761600 --format json</code></pre></div>
+<p>400日超のlifetime-exceeds-capが短縮後に解消することを確認。Max-Age=0は削除指示で実削除成功ではありません。Expiresの時刻依存評価には基準時刻が必要。未観測・未確定を合格扱いしません。</p></section>
+<section id="record"><h2>記録する内容</h2>
+<ul><li>ID・重大度・根拠・対象変更。Cookie値・hashは不要。</li><li>サーバー設定・宣言用途・正規化範囲・実保存／送信観測を分離。</li><li>CIで合成リグレッション入力を維持し要件変更時に結果を審査。</li></ul></section>
+<nav class="pagination" aria-label="前後のページ"><a rel="prev" href="../rules/index.html">前へ：診断ルールリファレンス</a><a rel="next" href="../policy-lifecycle-ci/index.html">次へ：ポリシー・ライフサイクル・CI 実践ガイド</a></nav></main>
+<aside class="toc"><nav aria-label="このページの内容"><div class="nav-title">このページの内容</div><ul><li><a href="#setup">オフライン検査の準備</a></li><li><a href="#session">セッション・認証Cookie</a></li><li><a href="#cross-site">サイト間利用・分割Cookie</a></li><li><a href="#prefix-domain">Prefix・Domain・範囲</a></li><li><a href="#lifetime">寿命と削除指示</a></li><li><a href="#record">記録する内容</a></li></ul></nav></aside></div>
+<footer><a href="../../../index.html?lang=ja">Cookie Inspector</a><span>MITライセンス</span><a href="https://github.com/AkitoTsukahara/cookie-inspector/issues/new/choose">フィードバック</a></footer>
+</body></html>
