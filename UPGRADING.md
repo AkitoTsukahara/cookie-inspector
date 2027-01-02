@@ -13,7 +13,7 @@
 
 **CLI 開発版の保存形式**　診断 JSON は schema 1。スナップショットは空の Domain を含むと schema 2、それ以外は 1。読み手を先に更新し、以前のファイルを別に保管します。旧版では元の形式のバックアップを使い、番号を書き換えないでください。安全な整数範囲（±9007199254740991）を超える時刻などは拒否されます。
 
-静的検査・発行の観測だけでは保存・送信は分かりません。UNKNOWN は合格ではありません。修正対象は最新の main のみで、更新前の版の保守は終了します。安全な旧版がなければ利用を停止し、[非公開窓口](SECURITY.md) には合成データだけで報告してください。
+静的検査・発行の観測だけでは保存・送信は分かりません。UNKNOWN は合格ではありません。修正対象は最新の main のみで、更新前の版の保守は終了します。安全な旧版がなければ利用を停止し、[セキュリティ報告手順](SECURITY.md)に従い、Issueには公開可能な概要だけを記載してください。
 
 ## English
 
@@ -34,4 +34,4 @@ if (!result.findings.some(f => f.rule === 'samesite-none-insecure')) throw Error
 
 **CLI development snapshot formats**. Diagnostic JSON uses schema 1. Snapshots containing an empty Domain require schema 2. Other snapshots use schema 1. Upgrade readers first. Preserve original backups for older readers and never edit schema numbers. Times outside ±9007199254740991 are rejected.
 
-Static analysis and issuance alone cannot establish storage or transmission. UNKNOWN is inconclusive. Only current main receives fixes. Support for a revision ends when superseded. Stop using a withdrawn build if no safe fallback exists. [Report privately](SECURITY.md) using synthetic examples only.
+Static analysis and issuance alone cannot establish storage or transmission. UNKNOWN is inconclusive. Only current main receives fixes. Support for a revision ends when superseded. Stop using a withdrawn build if no safe fallback exists. [Report concerns](SECURITY.md) through Issues using only public-safe information.

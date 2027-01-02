@@ -32,4 +32,4 @@ cargo run --locked -p cookie-inspector-cli -- inspect fixtures/response.txt --ur
 `sid` の `SameSite=None` と Secure の組み合わせなどを確認できます。`--url` は発行元を指定します。実際に HTTP 応答を取得する場合に限り、許可を得た宛先を `--fetch` に指定してください。
 
 
-[CLI の詳細](crates/cli/README.md) · [更新と復旧](UPGRADING.md) · [非公開の報告手順](SECURITY.md)
+[CLI の詳細](crates/cli/README.md) · [更新と復旧](UPGRADING.md) · [セキュリティ報告手順](SECURITY.md)

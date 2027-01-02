@@ -84,7 +84,7 @@ for (const finding of report.findings) {
 
 **Git タグから移行するには？** `Cargo.toml` の `git` と `tag` を含む依存指定を上のバージョン指定に置き換え、`cargo check` を実行します。複数の依存元でコアの型を共有する場合は、取得元も揃えてください。
 
-**質問や不具合はどこへ送ればよいですか？** Rust、Node.js またはブラウザーの版と合成した再現例を添えて [Issue](https://github.com/AkitoTsukahara/cookie-inspector/issues/new) を作成してください。セキュリティ上の懸念は非公開で報告してください。
+**質問や不具合はどこへ送ればよいですか？** Rust、Node.js またはブラウザーの版と合成した再現例を添えて [Issue](https://github.com/AkitoTsukahara/cookie-inspector/issues/new/choose) を作成してください。セキュリティ上の懸念は[報告手順](SECURITY.md)に従い、GitHub Issuesから連絡してください。
 
 ## ほかの使い方
 
@@ -94,6 +94,8 @@ CLI と IDE プラグインはソースからビルドできます。
 
 ## プライバシーとサポート
 
-Cookie 名、ドメイン、パスも機密情報を含む場合があります。生のヘッダーをログや報告に含めないでください。脆弱性の疑いは合成した例で[非公開窓口](SECURITY.md)に報告してください。
+Cookie 名、ドメイン、パスも機密情報を含む場合があります。生のヘッダーをログや報告に含めないでください。脆弱性の疑いは詳細を伏せ、[セキュリティ報告手順](SECURITY.md)に従って連絡してください。
 
 [更新と互換性](UPGRADING.md) · [MIT ライセンス](LICENSE) · [第三者の権利表示](THIRD_PARTY.md)
+
+[プライバシー方針](PRIVACY.md) · [セキュリティ報告](SECURITY.md) · [サポート方針](SUPPORT.md) · [コントリビューション](CONTRIBUTING.md) · [行動規範](CODE_OF_CONDUCT.md)
