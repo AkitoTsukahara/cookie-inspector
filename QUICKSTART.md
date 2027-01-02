@@ -6,6 +6,8 @@ Use a checkout of Cookie Inspector, stable Rust 1.100 or later and a C toolchain
 From the repository root, install the CLI locally, then run the example in an
 empty directory. The commands below use a POSIX shell and synthetic input.
 
+On Apple Silicon, build the CLI from source using the command below. macOS may block the standalone CLI in the Apple Silicon test kit. Leave security protections enabled. The IntelliJ IDEA plugin includes its own helper and does not require the CLI.
+
 ```sh
 cargo install --locked --path crates/cli
 mkdir cookie-demo && cd cookie-demo
