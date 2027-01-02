@@ -1,0 +1,130 @@
+<!doctype html>
+<!-- Generated from docs/user-guide/content.json by scripts/render-user-docs.cjs. Edit source, then regenerate. -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="用途宣言・期限付き例外・同条件比較・明示的ゲートを組み合わせます。">
+<title>ポリシー・ライフサイクル・CI 実践ガイド · Cookie Inspector ドキュメント</title>
+<link rel="stylesheet" href="../../docs.css">
+<script defer src="../../docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">本文へ移動</a>
+<header class="top"><div class="top-inner"><a class="brand" href="../../../index.html?lang=ja">Cookie Inspector</a><span class="version">v0.1.0</span><nav aria-label="プロジェクト"><a href="../index.html">ドキュメント</a><a href="https://github.com/AkitoTsukahara/cookie-inspector">GitHub</a><a lang="en" hreflang="en" href="../../policy-lifecycle-ci/index.html">English</a></nav></div></header>
+<div class="layout">
+<aside class="sidebar"><nav aria-label="ドキュメントナビゲーション">
+<div class="nav-title">はじめに</div><ul><li><a href="../index.html">インストール</a></li><li><a href="../quickstart/index.html">クイックスタート</a></li><li><a href="../configuration/index.html">設定と根拠</a></li></ul>
+<div class="nav-title">利用・リファレンス</div><ul><li><a href="../usage/index.html">機能別ガイド</a></li><li><a href="../rules/index.html">診断ルールリファレンス</a></li><li><a href="../cookie-cookbook/index.html">Cookie属性の実践ガイド</a></li><li><a href="index.html" aria-current="page">ポリシー・ライフサイクル・CI 実践ガイド</a></li><li><a href="../reference/index.html">リファレンス・トラブル対応</a></li></ul>
+<div class="nav-title">プロジェクト</div><ul><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/v0.1.0">配布物</a></li><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/SUPPORT.md">サポート</a></li><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/SECURITY.md">セキュリティ報告</a></li><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/PRIVACY.md">プライバシー</a></li></ul>
+</nav></aside>
+<main id="main"><div class="breadcrumb">ドキュメント / v0.1.0</div><h1>ポリシー・ライフサイクル・CI 実践ガイド</h1><p class="lead">用途宣言・期限付き例外・同条件比較・明示的ゲートを組み合わせます。</p>
+<section id="policy"><h2>セッション用途を宣言</h2>
+<div class="code-block"><div class="code-head"><span>policy.toml</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-toml">version = 1
+default_mode = &quot;report-only&quot;
+
+[[cookie]]
+match = &quot;sid&quot;
+purpose = &quot;session&quot;
+origin = &quot;https://app.example.org&quot;
+
+[cookie.require]
+secure = true
+http_only = true
+host_only = true
+path = &quot;/&quot;
+same_site = [&quot;Lax&quot;]
+max_lifetime = &quot;12h&quot;</code></pre></div>
+<div class="code-block"><div class="code-head"><span>fields.txt</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-text">sid=demo; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=3600</code></pre></div>
+<div class="code-block"><div class="code-head"><span>Terminal</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-sh">cookie-inspector validate policy.toml
+cookie-inspector inspect fields.txt --url https://app.example.org/login --evidence static --policy policy.toml --format json --fail-on-policy</code></pre></div>
+<p>一致する宣言で明示要件を検査。この合成フィールドの期待ポリシーゲートは0。SecureやMax-Ageを変更すると違反。--fail-on-policyなしのreport-onlyはポリシー指摘だけでは失敗しません。discoveryは用途を識別し要件検査を省略。一意の一致宣言が必要でorigin不足はUNKNOWN。</p></section>
+<section id="exception"><h2>期限付き例外</h2>
+<div class="code-block"><div class="code-head"><span>policy.toml (append)</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-toml">[[suppress]]
+rule = &quot;secure-missing&quot;
+cookie = &quot;legacy_*&quot;
+reason = &quot;migration&quot;
+expires = &quot;2028-01-01&quot;</code></pre></div>
+<p>期限検証は--nowの固定Unix時刻を使用。期限前の一致する一般指摘はレポートに残りゲートから外れます。期限当日UTC 0時以降または時刻不明では抑制しません。例はpolicy-secureを抑制しません。重複パターン不可。例外を修正の証拠にしません。</p>
+<ul class="links"><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/docs/DIAGNOSTICS.md">重大度・例外の意味</a></li></ul></section>
+<section id="lifecycle"><h2>ログイン・更新・ログアウト</h2>
+<div class="code-block"><div class="code-head"><span>flow.json</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-json">{
+  &quot;schema_version&quot;: 1,
+  &quot;target&quot;: {
+    &quot;name&quot;: &quot;sid&quot;,
+    &quot;domain&quot;: &quot;app.example.org&quot;,
+    &quot;host_only&quot;: true,
+    &quot;path&quot;: &quot;/&quot;,
+    &quot;partition&quot;: &quot;Unpartitioned&quot;
+  },
+  &quot;purpose&quot;: &quot;session&quot;,
+  &quot;coverage&quot;: &quot;complete&quot;,
+  &quot;events&quot;: [
+    {
+      &quot;sequence&quot;: 1,
+      &quot;stage&quot;: &quot;login&quot;,
+      &quot;key&quot;: &quot;target&quot;,
+      &quot;evidence&quot;: {
+        &quot;issued&quot;: {
+          &quot;operation&quot;: &quot;issue&quot;,
+          &quot;attributes&quot;: {
+            &quot;secure&quot;: true,
+            &quot;http_only&quot;: true,
+            &quot;same_site&quot;: &quot;lax&quot;
+          }
+        }
+      }
+    },
+    {
+      &quot;sequence&quot;: 2,
+      &quot;stage&quot;: &quot;refresh&quot;,
+      &quot;key&quot;: &quot;target&quot;,
+      &quot;evidence&quot;: {
+        &quot;stored&quot;: {
+          &quot;browser&quot;: &quot;Chromium&quot;,
+          &quot;version&quot;: &quot;test&quot;,
+          &quot;outcome&quot;: &quot;accepted&quot;
+        }
+      }
+    },
+    {
+      &quot;sequence&quot;: 3,
+      &quot;stage&quot;: &quot;refresh&quot;,
+      &quot;key&quot;: &quot;target&quot;,
+      &quot;evidence&quot;: {
+        &quot;sent&quot;: {
+          &quot;browser&quot;: &quot;Chromium&quot;,
+          &quot;version&quot;: &quot;test&quot;,
+          &quot;outcome&quot;: {
+            &quot;excluded&quot;: [
+              &quot;SameSite&quot;
+            ]
+          }
+        }
+      }
+    },
+    {
+      &quot;sequence&quot;: 4,
+      &quot;stage&quot;: &quot;logout&quot;,
+      &quot;key&quot;: &quot;target&quot;,
+      &quot;evidence&quot;: {
+        &quot;issued&quot;: {
+          &quot;operation&quot;: &quot;delete&quot;
+        }
+      }
+    }
+  ]
+}</code></pre></div>
+<div class="code-block"><div class="code-head"><span>Terminal</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-sh">cookie-inspector lifecycle flow.json</code></pre></div>
+<p>JSONは合成系列で実ブラウザー証拠ではありません。保存受入・送信除外は別観測、deletion_issuedは指示、server_revocationはUNKNOWN。収集不足はpartial、順序確定できなければsequence省略。</p>
+<ul class="links"><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/docs/LIFECYCLE.md">入力契約・制限</a></li><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/fixtures/lifecycle.json">付属合成フロー</a></li></ul></section>
+<section id="ci"><h2>CIで回帰を検出</h2>
+<div class="code-block"><div class="code-head"><span>Terminal</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-sh">printf &#39;%s\n&#39; &#39;sid=demo; Secure; HttpOnly; SameSite=Lax&#39; | cookie-inspector inspect --url https://example.org/ --evidence static --scope login --format snapshot &gt; before.json
+printf &#39;%s\n&#39; &#39;sid=demo; HttpOnly; SameSite=Lax&#39; | cookie-inspector inspect --url https://example.org/ --evidence static --scope login --format snapshot &gt; after.json
+cookie-inspector diff before.json after.json --format json --fail-on-new-violation --fail-on-weakening</code></pre></div>
+<p>期待終了コード1（new_violation・weakened）。0は選択条件で失敗しなかった意味で全体の安全性ではありません。2はコマンド／入力／設定／出力エラー。--fail-on-unknown は比較阻害・未観測キーでも失敗し、通常比較は名前・ドメインの変更を推測で紐づけません。</p>
+<ul class="links"><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/crates/cli/README.md#ci-gates">CIオプション・終了コード</a></li><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/docs/DIAGNOSTICS.md#差分の判定">差分契約</a></li></ul></section>
+<nav class="pagination" aria-label="前後のページ"><a rel="prev" href="../cookie-cookbook/index.html">前へ：Cookie属性の実践ガイド</a><a rel="next" href="../reference/index.html">次へ：リファレンス・トラブル対応</a></nav></main>
+<aside class="toc"><nav aria-label="このページの内容"><div class="nav-title">このページの内容</div><ul><li><a href="#policy">セッション用途を宣言</a></li><li><a href="#exception">期限付き例外</a></li><li><a href="#lifecycle">ログイン・更新・ログアウト</a></li><li><a href="#ci">CIで回帰を検出</a></li></ul></nav></aside></div>
+<footer><a href="../../../index.html?lang=ja">Cookie Inspector</a><span>MITライセンス</span><a href="https://github.com/AkitoTsukahara/cookie-inspector/issues/new/choose">フィードバック</a></footer>
+</body></html>

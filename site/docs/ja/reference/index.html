@@ -15,14 +15,14 @@
 <div class="layout">
 <aside class="sidebar"><nav aria-label="ドキュメントナビゲーション">
 <div class="nav-title">はじめに</div><ul><li><a href="../index.html">インストール</a></li><li><a href="../quickstart/index.html">クイックスタート</a></li><li><a href="../configuration/index.html">設定と根拠</a></li></ul>
-<div class="nav-title">利用・リファレンス</div><ul><li><a href="../usage/index.html">機能別ガイド</a></li><li><a href="index.html" aria-current="page">リファレンス・トラブル対応</a></li></ul>
+<div class="nav-title">利用・リファレンス</div><ul><li><a href="../usage/index.html">機能別ガイド</a></li><li><a href="../rules/index.html">診断ルールリファレンス</a></li><li><a href="../cookie-cookbook/index.html">Cookie属性の実践ガイド</a></li><li><a href="../policy-lifecycle-ci/index.html">ポリシー・ライフサイクル・CI 実践ガイド</a></li><li><a href="index.html" aria-current="page">リファレンス・トラブル対応</a></li></ul>
 <div class="nav-title">プロジェクト</div><ul><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/releases/tag/v0.1.0">配布物</a></li><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/SUPPORT.md">サポート</a></li><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/SECURITY.md">セキュリティ報告</a></li><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/PRIVACY.md">プライバシー</a></li></ul>
 </nav></aside>
 <main id="main"><div class="breadcrumb">ドキュメント / v0.1.0</div><h1>リファレンス・トラブル対応</h1><p class="lead">不完全・未検証の観測を判定不能として扱います。再現例には合成データのみ使用します。</p>
 <section id="section-1"><h2>うまくいかないとき</h2>
 <ul><li>警告が出ない：サンプルがSameSite=NoneかつSecure未指定で、対応版を使っているか確認。この例は1ルールに絞っています。</li><li>Wasmの初期化エラー：モジュールパス、同版の資産、MIME、対応環境を確認。版を混在させない。</li><li>CLIがない：コアクレートとは別。ソース導入、PATH、実行ファイルのパスを確認。</li><li>IDEがUNKNOWN：対応OS/CPU、ローカルヘルパー、対象範囲、設定、入力上限を確認。ブラウザー観測の成功とはみなさない。</li><li>比較できない：観測範囲、ポリシー・スキーマ版、入力の完全性と比較不能理由を確認。</li></ul>
 <ul class="links"><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/UPGRADING.md">導入と復旧</a></li><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/docs/DIAGNOSTICS.md">診断</a></li><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/docs/RULES.md">ルール一覧</a></li><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/blob/main/SUPPORT.md">サポート</a></li><li><a href="https://github.com/AkitoTsukahara/cookie-inspector/issues/new/choose">Issueで報告（実ヘッダー禁止）</a></li></ul></section>
-<nav class="pagination" aria-label="前後のページ"><a rel="prev" href="../usage/index.html">前へ：機能別ガイド</a></nav></main>
+<nav class="pagination" aria-label="前後のページ"><a rel="prev" href="../policy-lifecycle-ci/index.html">前へ：ポリシー・ライフサイクル・CI 実践ガイド</a></nav></main>
 <aside class="toc"><nav aria-label="このページの内容"><div class="nav-title">このページの内容</div><ul><li><a href="#section-1">うまくいかないとき</a></li></ul></nav></aside></div>
 <footer><a href="../../../index.html?lang=ja">Cookie Inspector</a><span>MITライセンス</span><a href="https://github.com/AkitoTsukahara/cookie-inspector/issues/new/choose">フィードバック</a></footer>
 </body></html>
